@@ -111,6 +111,9 @@ export class WorkPlanTreeProvider
   // the first. Throttles persistence; see _saveSnapshot.
   private _lastSnapshotWriteAt: number | null = null;
   private readonly _refreshFlight: SingleFlight;
+  // Epoch ms the last refresh (export) finished, success or not (#628). Feeds the
+  // background-refresh minimum gap; null before the first refresh completes.
+  private _lastRefreshFinishedAt: number | null = null;
 
   constructor(
     private readonly load: () => Promise<Export>,
@@ -119,7 +122,13 @@ export class WorkPlanTreeProvider
      *  caller that doesn't want cross-reload caching. */
     private readonly snapshotStore?: SnapshotStore,
   ) {
-    this._refreshFlight = new SingleFlight(() => this._doRefresh());
+    this._refreshFlight = new SingleFlight(async () => {
+      try {
+        await this._doRefresh();
+      } finally {
+        this._lastRefreshFinishedAt = Date.now();
+      }
+    });
     this._hydrateFromSnapshot();
   }
 
@@ -336,6 +345,11 @@ export class WorkPlanTreeProvider
    */
   resetLensSource(): void {
     this._lensSource = "auto";
+  }
+
+  /** Epoch ms the last refresh finished (#628), null if none has yet. */
+  get lastRefreshFinishedAt(): number | null {
+    return this._lastRefreshFinishedAt;
   }
 
   /**
