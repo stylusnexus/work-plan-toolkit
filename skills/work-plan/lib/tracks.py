@@ -344,6 +344,28 @@ def _discover_private_tracks(cfg: dict, include_archive: bool) -> list[Track]:
     return _walk(notes_root, cfg, include_archive=include_archive)
 
 
+def is_contained_track_file(md_path: Path, root: Path) -> bool:
+    """True when `md_path` is a regular file living under `root` for real.
+
+    False for a symlinked file, a path with a symlinked directory between
+    `root` and the file, or anything whose resolved location is outside the
+    resolved `root` (#618). Track content is copied into new files on rename
+    and can later be pushed, so a link out of the tier must never be read.
+    """
+    try:
+        root_real = Path(root).resolve()
+        rel = Path(md_path).relative_to(root)
+        cur = Path(root)
+        for part in rel.parts:
+            cur = cur / part
+            if cur.is_symlink():
+                return False
+        Path(md_path).resolve().relative_to(root_real)
+    except (ValueError, OSError):
+        return False
+    return True
+
+
 def _discover_shared_tracks(cfg: dict, include_archive: bool = False,
                              archive_only: bool = False) -> list[Track]:
     """Walk each configured repo's local clone .work-plan/ directory."""
@@ -366,6 +388,8 @@ def _discover_shared_tracks(cfg: dict, include_archive: bool = False,
             # Skip dotfiles, README, and dash-led names (a `--repo.md` file
             # would otherwise become a `--repo` track the CLI misparses, #194).
             if md_path.name.startswith((".", "-")) or md_path.name == "README.md":
+                continue
+            if not is_contained_track_file(md_path, notes_dir):
                 continue
             in_archive = "archive" in md_path.relative_to(notes_dir).parts
             if archive_only and not in_archive:
