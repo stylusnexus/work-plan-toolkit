@@ -39,25 +39,70 @@ def valid_token(token: str, repo: str, track: str) -> bool:
     return bool(token) and token == make_token(repo, track)
 
 
-def unverified_destination_gate(url: str, command: str, name: str, branch: str,
-                                confirm):
-    """Approval gate for a push whose destination cannot be verified as the
-    configured github.com repo (#619). `url` is the credential-redacted push
-    URL. The token is bound to that exact URL, the command and the track /
-    branch, so approving one destination never covers another. Returns None
-    when `confirm` is the valid token, else the needs_confirm JSON string."""
-    token = make_token(url, f"{command}::{name}::{branch}")
+PENDING_LIST_CAP = 10
+
+
+def make_pending_token(dest: str, command: str, track: str, branch: str,
+                       shas) -> str:
+    """Token bound to the destination (verified slug or redacted URL), the
+    command, the track, the branch AND the exact outgoing commit list (#616,
+    #619): approving one thing never covers another command, destination or a
+    commit added afterwards."""
+    digest = hashlib.sha256("\n".join(shas).encode("utf-8")).hexdigest()[:16]
+    return make_token(dest, f"{command}::{track}::{branch}::{digest}")
+
+
+def push_approval_gate(dest: str, command: str, track: str, branch: str,
+                       commits, confirm, *, unverified: bool = False,
+                       is_public: bool = False, action: str = "this command"):
+    """Approval gate for a push that needs explicit consent: its destination
+    cannot be verified as the configured github.com repo (`unverified`, `dest`
+    is then the credential-redacted push URL, #619) and/or it would also
+    publish commits other than the command's own (`commits` =
+    `[(sha, subject), ...]`, #616). Returns None when `confirm` is the valid
+    token for exactly this destination + command + track + commit list,
+    otherwise the needs_confirm JSON string to print (outgoing subjects capped,
+    verified destination included)."""
+    import json
+    token = make_pending_token(dest, command, track, branch,
+                               [c[0] for c in commits])
     if isinstance(confirm, str) and confirm and confirm == token:
         return None
-    import json
+    parts = []
+    if unverified:
+        parts.append(
+            f"The push destination of 'origin' is {dest}, which cannot be "
+            "verified as the repository configured for this plan, so its "
+            f"visibility is unknown. Pushing '{branch}' publishes the plan "
+            "branch there.")
+    else:
+        parts.append(f"Pushing '{branch}' to {dest} publishes the plan branch.")
+    shown = [c[1] for c in commits[:PENDING_LIST_CAP]]
+    if commits:
+        n = len(commits)
+        lines = "\n".join(f"  - {s}" for s in shown)
+        if n > len(shown):
+            lines += f"\n  ... and {n - len(shown)} more"
+        parts.append(
+            f"It will also publish {n} other unpushed commit"
+            f"{'s' if n != 1 else ''} already on that branch, not just the "
+            f"change {action} makes:\n{lines}")
+    if is_public and not unverified:
+        parts.append(f"{dest} is PUBLIC (or its visibility is unknown): that "
+                     "means anyone on the internet, in git history for good.")
     return json.dumps({
         "needs_confirm": True,
-        "reason": (
-            f"The push destination of 'origin' is {url}, which cannot be "
-            "verified as the repository configured for this plan, so its "
-            f"visibility is unknown. Pushing '{branch}' will publish the plan "
-            "branch there. Continue only if that is the right place."
-        ),
+        "reason": "\n".join(parts),
         "token": token,
-        "destination": url,
+        "destination": dest,
+        "commit_count": len(commits),
+        "commits": shown,
     })
+
+
+def unverified_destination_gate(url: str, command: str, name: str, branch: str,
+                                confirm):
+    """`push_approval_gate` for an unverifiable destination with no extra
+    commits (plan-branch push publishes its own list by design)."""
+    return push_approval_gate(url, command, name, branch, [], confirm,
+                              unverified=True)

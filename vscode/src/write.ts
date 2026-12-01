@@ -1,5 +1,5 @@
 import type { CliRunner } from "./cli.ts";
-import { runWrite } from "./cli.ts";
+import { runWrite, CliError } from "./cli.ts";
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -503,6 +503,24 @@ export async function executeWrite(
     // {stale}/{needs_rebase} even though confirm was satisfied (#241).
     const confirmedArgs = withConfirmToken(args, token);
     const confirmedResult = await runWrite(run, confirmedArgs);
+    // A CONFIRMED re-run that asks for confirmation again means nothing was
+    // applied (e.g. the outgoing commit list changed after approval, #616).
+    // Never report that as success.
+    if (
+      confirmedResult.json !== null &&
+      typeof confirmedResult.json === "object" &&
+      confirmedResult.json.needs_confirm === true
+    ) {
+      throw new CliError({
+        message:
+          `work-plan ${args[0] ?? ""}: nothing was applied — the plan changed ` +
+          "after you approved it and needs a fresh confirmation. Try again.",
+        args: confirmedArgs,
+        code: 0,
+        stdout: confirmedResult.stdout,
+        stderr: "",
+      });
+    }
     return guardOutcome(confirmedResult.json) ?? { status: "written", stdout: confirmedResult.stdout };
   }
 

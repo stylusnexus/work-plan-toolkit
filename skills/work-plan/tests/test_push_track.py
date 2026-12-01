@@ -42,11 +42,12 @@ class PushTrackTest(unittest.TestCase):
              mock.patch("commands.push_track.discover_tracks", return_value=[track]), \
              mock.patch("commands.push_track.find_track_by_name", return_value=track), \
              mock.patch("lib.write_guard.repo_visibility", return_value=vis), \
+             mock.patch("commands.push_track.pw.outgoing_commits", return_value=("tip0", [])), \
              mock.patch("commands.push_track.pw.resolve_push_destination",
                         return_value=dest), \
              mock.patch("commands.push_track.pw.shared_tier_dir", return_value=shared), \
              mock.patch("commands.push_track.pw.commit_shared_tier", return_value=commit_sha), \
-             mock.patch("commands.push_track.pw.push_plan_branch", return_value=push_proc) as mpush:
+             mock.patch("commands.push_track.pw.push_commit", return_value=push_proc) as mpush:
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
                 rc = push_track.run(args)
