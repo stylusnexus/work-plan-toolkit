@@ -24,8 +24,9 @@ from lib.tracks import (
 )
 from lib import plan_worktree as pw
 from lib.prompts import parse_flags
+from lib.write_guard import unverified_destination_gate
 
-KNOWN = {"--repo", "--no-push", "--all"}
+KNOWN = {"--repo", "--no-push", "--all", "--confirm"}
 
 
 def _demote(track, notes_root: Path) -> tuple:
@@ -55,11 +56,11 @@ def run(args: list) -> int:
     if do_all:
         if not repo_flag or positional:
             print("usage: work_plan.py unshare-track --all --repo=<key> [--no-push] "
-                  "(--all takes no track name or other flags)", file=sys.stderr)
+                  "[--confirm=<token>] (--all takes no track name or other flags)", file=sys.stderr)
             return 2
     elif not positional:
         print("usage: work_plan.py unshare-track <track | track@repo> [--repo=<key>] "
-              "[--no-push]", file=sys.stderr)
+              "[--no-push] [--confirm=<token>]", file=sys.stderr)
         return 2
 
     try:
@@ -110,6 +111,21 @@ def run(args: list) -> int:
     if not branch:
         print(f"repo '{folder}' has no shared plan branch.", file=sys.stderr)
         return 1
+    # Verify where the push would really go before mutating anything (#619).
+    if not no_push:
+        dest, dest_err, odd_url = pw.resolve_push_destination(
+            Path(local).expanduser(), entry.get("github"))
+        if odd_url:
+            gate = unverified_destination_gate(
+                odd_url, "unshare-track",
+                folder if do_all else targets[0].name, branch,
+                flags.get("--confirm"))
+            if gate:
+                print(gate)
+                return 0
+        elif dest is None:
+            print(f"ERROR: {dest_err}", file=sys.stderr)
+            return 1
     shared_dir = pw.shared_tier_dir(entry)
     if shared_dir is None:
         print(f"ERROR: could not open the shared plan branch '{branch}' for "
