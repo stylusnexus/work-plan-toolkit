@@ -1,6 +1,7 @@
 """Tests for lib/plan_worktree — shared-tier path resolution + plan-branch
 worktree (#260). git is mocked (offline); never shells out.
 """
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -522,3 +523,101 @@ class SyncPlanBranchTest(unittest.TestCase):
 
     def test_unreadable_counts_is_an_error(self):
         self.assertEqual(self._sync(_SyncGit(counts="garbage"))["state"], "error")
+
+
+class PushDestinationTest(unittest.TestCase):
+    """#619: the verified push destination comes from the real `origin` push
+    URL(s), not the configured slug. Real temp git repos."""
+
+    def _repo(self, d, fetch, push=None, extra_push=()):
+        def git(*a):
+            return subprocess.run(["git", "-C", d, *a], capture_output=True,
+                                  text=True, check=True)
+        git("init", "-q")
+        git("remote", "add", "origin", fetch)
+        for i, u in enumerate([push] if push else []):
+            git("remote", "set-url", "--push", "origin", u)
+        for u in extra_push:
+            git("remote", "set-url", "--add", "--push", "origin", u)
+        return Path(d)
+
+    def test_matching_destination(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://github.com/o/r.git")
+            self.assertEqual(pw.resolve_push_destination(repo, "o/r"), ("o/r", None, None))
+
+    def test_push_url_differs_from_fetch_url_needs_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://github.com/o/r.git",
+                              push="git@github.com:evil/public.git")
+            slug, err, odd = pw.resolve_push_destination(repo, "o/r")
+            self.assertIsNone(slug)
+            self.assertIsNone(err)
+            self.assertEqual(odd, "git@github.com:evil/public.git")
+
+    def test_disagreeing_push_urls_hard_refuse(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://github.com/o/r.git",
+                              push="https://github.com/o/r.git",
+                              extra_push=["https://github.com/evil/public.git"])
+            slug, err, odd = pw.resolve_push_destination(repo, "o/r")
+            self.assertIsNone(slug)
+            self.assertIsNone(odd)
+            self.assertIn("refusing", err)
+
+    def test_alias_foreign_and_odd_urls_need_approval(self):
+        for url in ("git@github-work:o/r.git", "ssh://git@ssh.github.com:443/o/r.git",
+                    "git+ssh://git@github.com/o/r.git",
+                    "https://ghe.example.com/o/r.git",
+                    "https://gitlab.com/o/r.git", "/some/local/path",
+                    "https://github.com.evil.example/o/r", "https://github.com/o"):
+            with tempfile.TemporaryDirectory() as d:
+                repo = self._repo(d, url)
+                slug, err, odd = pw.resolve_push_destination(repo, "o/r")
+                self.assertIsNone(slug, url)
+                self.assertIsNone(err, url)
+                self.assertEqual(odd, url)
+
+    def test_renamed_repo_slug_mismatch_needs_approval(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://github.com/o/renamed.git")
+            slug, err, odd = pw.resolve_push_destination(repo, "o/r")
+            self.assertEqual((slug, err), (None, None))
+            self.assertEqual(odd, "https://github.com/o/renamed.git")
+
+    def test_no_origin_hard_refuses(self):
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "-C", d, "init", "-q"], check=True)
+            slug, err, odd = pw.resolve_push_destination(Path(d), "o/r")
+            self.assertIsNone(slug)
+            self.assertIsNone(odd)
+            self.assertIn("refusing", err)
+
+    def test_dot_leading_segments_rejected(self):
+        for url in ("https://github.com/../n", "https://github.com/o/..",
+                    "https://github.com/./n", "git@github.com:../n.git"):
+            self.assertIsNone(pw.parse_github_slug(url), url)
+
+    def test_url_forms_parse(self):
+        for url in ("https://github.com/o/r", "https://github.com/o/r.git",
+                    "https://user:tok@github.com/o/r.git",
+                    "git@github.com:o/r.git", "ssh://git@github.com/o/r.git",
+                    "ssh://git@github.com:22/o/r"):
+            self.assertEqual(pw.parse_github_slug(url), "o/r", url)
+
+    def test_slug_compare_is_case_insensitive_and_returns_resolved(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "git@github.com:O/R.git")
+            self.assertEqual(pw.resolve_push_destination(repo, "o/r"), ("O/R", None, None))
+
+    def test_empty_configured_slug_binds_to_resolved_destination(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://github.com/o/r.git")
+            self.assertEqual(pw.resolve_push_destination(repo, ""), ("o/r", None, None))
+
+    def test_credentials_not_echoed_in_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = self._repo(d, "https://user:SECRET@gitlab.com/o/r.git")
+            _, _, odd = pw.resolve_push_destination(repo, "o/r")
+            self.assertNotIn("SECRET", odd)
+            self.assertIn("gitlab.com/o/r.git", odd)

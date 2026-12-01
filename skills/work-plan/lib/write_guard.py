@@ -37,3 +37,27 @@ def make_token(repo: str, track: str) -> str:
 
 def valid_token(token: str, repo: str, track: str) -> bool:
     return bool(token) and token == make_token(repo, track)
+
+
+def unverified_destination_gate(url: str, command: str, name: str, branch: str,
+                                confirm):
+    """Approval gate for a push whose destination cannot be verified as the
+    configured github.com repo (#619). `url` is the credential-redacted push
+    URL. The token is bound to that exact URL, the command and the track /
+    branch, so approving one destination never covers another. Returns None
+    when `confirm` is the valid token, else the needs_confirm JSON string."""
+    token = make_token(url, f"{command}::{name}::{branch}")
+    if isinstance(confirm, str) and confirm and confirm == token:
+        return None
+    import json
+    return json.dumps({
+        "needs_confirm": True,
+        "reason": (
+            f"The push destination of 'origin' is {url}, which cannot be "
+            "verified as the repository configured for this plan, so its "
+            f"visibility is unknown. Pushing '{branch}' will publish the plan "
+            "branch there. Continue only if that is the right place."
+        ),
+        "token": token,
+        "destination": url,
+    })

@@ -36,12 +36,14 @@ class PushTrackTest(unittest.TestCase):
         return root, cfg, track, shared, priv
 
     def _drive(self, cfg, track, shared, args, vis="PRIVATE",
-               commit_sha="abc123", push_rc=0):
+               commit_sha="abc123", push_rc=0, dest=("o/r", None, None)):
         push_proc = SimpleNamespace(returncode=push_rc, stderr="")
         with mock.patch("commands.push_track.load_config", return_value=cfg), \
              mock.patch("commands.push_track.discover_tracks", return_value=[track]), \
              mock.patch("commands.push_track.find_track_by_name", return_value=track), \
              mock.patch("lib.write_guard.repo_visibility", return_value=vis), \
+             mock.patch("commands.push_track.pw.resolve_push_destination",
+                        return_value=dest), \
              mock.patch("commands.push_track.pw.shared_tier_dir", return_value=shared), \
              mock.patch("commands.push_track.pw.commit_shared_tier", return_value=commit_sha), \
              mock.patch("commands.push_track.pw.push_plan_branch", return_value=push_proc) as mpush:
@@ -61,6 +63,66 @@ class PushTrackTest(unittest.TestCase):
             meta, _ = parse_file(dest)
             self.assertEqual(meta["track"], "my-feature")  # frontmatter preserved
             mpush.assert_called_once()                  # pushed
+
+    def test_destination_mismatch_stops_with_no_mutation(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d)
+            rc, out, err, mpush = self._drive(
+                cfg, track, shared, ["my-feature"],
+                dest=(None, "'origin' pushes to x/y, but this repo is configured as o/r", None))
+            self.assertNotEqual(rc, 0)
+            self.assertIn("pushes to x/y", err + out)
+            self.assertTrue(priv.exists())
+            self.assertFalse((shared / "my-feature.md").exists())
+            mpush.assert_not_called()
+
+    def test_confirm_token_bound_to_push_destination(self):
+        # Public push destination differs from the configured slug spelling:
+        # the needs_confirm token is minted for the resolved destination.
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d)
+            rc, out, err, mpush = self._drive(cfg, track, shared, ["my-feature"],
+                                              vis="PUBLIC", dest=("O/R", None, None))
+            data = json.loads(out)
+            self.assertTrue(data["needs_confirm"])
+            self.assertEqual(data["token"], make_token("O/R", "my-feature"))
+            mpush.assert_not_called()
+
+    def test_alias_url_needs_approval_then_token_pushes(self):
+        url = "git@github-work:o/r.git"
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d)
+            rc, out, err, mpush = self._drive(cfg, track, shared, ["my-feature"],
+                                              dest=(None, None, url))
+            gate = json.loads(out)
+            self.assertTrue(gate["needs_confirm"])
+            self.assertEqual(gate["destination"], url)
+            self.assertTrue(priv.exists())
+            mpush.assert_not_called()
+            tok = gate["token"]
+            rc, out, err, mpush = self._drive(
+                cfg, track, shared, ["my-feature", f"--confirm={tok}"],
+                dest=(None, None, url))
+            self.assertEqual(rc, 0, out + err)
+            mpush.assert_called_once()
+
+    def test_token_for_other_url_or_command_rejected(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d)
+            tok = json.loads(self._drive(cfg, track, shared, ["my-feature"],
+                                         dest=(None, None, "git@alias-a:o/r.git"))[1])["token"]
+            rc, out, err, mpush = self._drive(
+                cfg, track, shared, ["my-feature", f"--confirm={tok}"],
+                dest=(None, None, "git@alias-b:o/r.git"))
+            self.assertTrue(json.loads(out)["needs_confirm"])
+            mpush.assert_not_called()
+
+    def test_plain_matching_github_has_no_extra_prompt(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d)
+            rc, out, err, mpush = self._drive(cfg, track, shared, ["my-feature"])
+            self.assertNotIn("needs_confirm", out)
+            mpush.assert_called_once()
 
     def test_no_push_keeps_local(self):
         with tempfile.TemporaryDirectory() as d:

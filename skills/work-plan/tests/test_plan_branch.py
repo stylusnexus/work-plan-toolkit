@@ -40,6 +40,7 @@ def _run(args, *, cfg, pw=None, needs=False, valid=True, repo_ok=True,
     pwmod.dirty_work_plan_paths.return_value = [".work-plan/README.md"]
     pwmod.commit_shared_tier.return_value = "abc1234"
     pwmod.push_plan_branch.return_value = MagicMock(returncode=0, stderr="")
+    pwmod.resolve_push_destination.return_value = ("o/r", None, None)
     # Overrides set each function's return_value (the function stays a MagicMock
     # so call-count assertions still work).
     for k, v in (pw or {}).items():
@@ -47,7 +48,7 @@ def _run(args, *, cfg, pw=None, needs=False, valid=True, repo_ok=True,
     with patch("commands.plan_branch.load_config", return_value=cfg), \
          patch("commands.plan_branch.is_valid_git_repo", return_value=repo_ok), \
          patch("commands.plan_branch.seed_readme", return_value=True), \
-         patch("commands.plan_branch.needs_confirm", return_value=needs), \
+         patch("commands.plan_branch.needs_confirm", return_value=needs) as nc, \
          patch("commands.plan_branch.valid_token", return_value=valid), \
          patch("commands.plan_branch.make_token", return_value="tok123"), \
          patch("commands.plan_branch._set_plan_branch", return_value=set_ok), \
@@ -55,6 +56,7 @@ def _run(args, *, cfg, pw=None, needs=False, valid=True, repo_ok=True,
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc = pb.run(args)
+    pwmod.needs_confirm_mock = nc
     return rc, buf.getvalue(), pwmod
 
 
@@ -245,6 +247,60 @@ class PushTest(unittest.TestCase):
                              pw={"unpushed_oneline": ["a1 x"]},
                              needs=True, valid=False)
         self.assertEqual(rc, 0)
+        self.assertIn("needs_confirm", out)
+        pwmod.push_plan_branch.assert_not_called()
+
+    def test_gate_uses_effective_push_destination(self):
+        # #619: fetch URL says o/r but the push URL resolves to x/public. The
+        # visibility check and the token must be bound to the push destination.
+        rc, out, pwmod = _run(["push", "myrepo"],
+                             cfg=_cfg(plan_branch="work-plan/plan"),
+                             pw={"unpushed_oneline": ["a1 x"],
+                                 "resolve_push_destination": ("o/R", None, None)},
+                             needs=True, valid=False)
+        self.assertEqual(rc, 0)
+        self.assertEqual(pwmod.needs_confirm_mock.call_args[0][0], "o/R")
+        pwmod.push_plan_branch.assert_not_called()
+        self.assertIn("o/R", json.loads(out)["reason"])
+
+    def test_destination_mismatch_stops_without_push(self):
+        rc, out, pwmod = _run(["push", "myrepo"],
+                             cfg=_cfg(plan_branch="work-plan/plan"),
+                             pw={"unpushed_oneline": ["a1 x"],
+                                 "resolve_push_destination":
+                                     (None, "'origin' pushes to x/y, but ...", None)},
+                             needs=False)
+        self.assertEqual(rc, 1)
+        self.assertIn("ERROR", out)
+        self.assertNotIn("needs_confirm", out)
+        pwmod.push_plan_branch.assert_not_called()
+
+    def test_unverifiable_destination_needs_url_bound_approval(self):
+        url = "git@github-work:o/r.git"
+        rc, out, pwmod = _run(["push", "myrepo"],
+                             cfg=_cfg(plan_branch="work-plan/plan"),
+                             pw={"unpushed_oneline": ["a1 x"],
+                                 "resolve_push_destination": (None, None, url)})
+        self.assertEqual(rc, 0)
+        d = json.loads(out)
+        self.assertTrue(d["needs_confirm"])
+        self.assertEqual(d["destination"], url)
+        self.assertIn(url, d["reason"])
+        pwmod.push_plan_branch.assert_not_called()
+        # valid token for that exact URL pushes ...
+        tok = d["token"]
+        rc, out, pwmod = _run(["push", "myrepo", f"--confirm={tok}"],
+                             cfg=_cfg(plan_branch="work-plan/plan"),
+                             pw={"unpushed_oneline": ["a1 x"],
+                                 "resolve_push_destination": (None, None, url)})
+        self.assertEqual(rc, 0)
+        pwmod.push_plan_branch.assert_called_once()
+        # ... a token minted for a different URL is rejected.
+        rc, out, pwmod = _run(["push", "myrepo", f"--confirm={tok}"],
+                             cfg=_cfg(plan_branch="work-plan/plan"),
+                             pw={"unpushed_oneline": ["a1 x"],
+                                 "resolve_push_destination":
+                                     (None, None, "git@github-other:o/r.git")})
         self.assertIn("needs_confirm", out)
         pwmod.push_plan_branch.assert_not_called()
 
