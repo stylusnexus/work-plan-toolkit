@@ -3,6 +3,7 @@ import json
 import shutil
 from pathlib import Path
 
+from lib import archive as archive_lib
 from lib.config import load_config, ConfigError
 from lib.tracks import discover_tracks, find_track_by_name, parse_track_repo_arg, AmbiguousTrackError
 from lib.frontmatter import write_file
@@ -68,6 +69,28 @@ def run(args: list[str]) -> int:
         }))
         return 0
 
+    notes_root = Path(cfg["notes_root"])
+    folder = track.path.parent
+    archive_dir = folder / "archive" / end_state
+    dest = archive_dir / track.path.name
+    if end_state != "parked":
+        # Tier root: notes_root for private tracks, else the shared `.work-plan/`
+        # dir the track lives in. Refuse a symlinked path or a collision BEFORE
+        # touching the file (no status change, nothing created); the track stays
+        # exactly as it was. (#617)
+        try:
+            track.path.relative_to(notes_root)
+            tier_root = notes_root
+        except ValueError:
+            tier_root = next((p for p in track.path.parents if p.name == ".work-plan"), folder)
+        gate = archive_lib.check_move(tier_root, track.path, dest)
+        if gate is not None:
+            why = ("a path component is a symlink or leaves the tier root"
+                   if gate == "unsafe" else "a file already exists at the destination")
+            print(f"ERROR: '{track.name}' not closed: {why} ({dest}). "
+                  f"The track file was left unchanged at {track.path}.")
+            return 1
+
     # Apply state and optional wrap-up note.
     track.meta["status"] = end_state
     new_body = track.body
@@ -81,11 +104,7 @@ def run(args: list[str]) -> int:
         print(f"✓ '{track.name}' marked parked. Stays in place.")
         return 0
 
-    notes_root = Path(cfg["notes_root"])
-    folder = track.path.parent
-    archive_dir = folder / "archive" / end_state
     archive_dir.mkdir(parents=True, exist_ok=True)
-    dest = archive_dir / track.path.name
     shutil.move(str(track.path), str(dest))
     # Use relative path from tier root; fall back to absolute if outside notes_root
     try:
