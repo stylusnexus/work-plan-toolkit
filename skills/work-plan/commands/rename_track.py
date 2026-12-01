@@ -20,12 +20,14 @@ from pathlib import Path
 
 from lib.config import load_config, ConfigError, is_valid_git_repo
 from lib.tracks import (
+    is_contained_track_file,
     discover_tracks,
     find_track_by_name,
     parse_track_repo_arg,
     AmbiguousTrackError,
 )
 from lib.frontmatter import write_file
+from lib.plan_worktree import shared_tier_dir
 from lib.write_guard import needs_confirm, make_token, valid_token
 from lib.prompts import parse_flags
 
@@ -165,6 +167,22 @@ def run(args: list[str]) -> int:
         return 1
     if not track:
         print(f"No track matching '{old_name}'.")
+        return 1
+
+    # Refuse a symlinked or off-tier source before anything is read or copied:
+    # rename writes the source's text into a new regular file (#618).
+    if getattr(track, "tier", None) == "shared":
+        tier_root = shared_tier_dir(cfg.get("repos", {}).get(track.folder) or {})
+    else:
+        tier_root = Path(cfg["notes_root"]).expanduser()
+    if track.path.is_symlink() or (
+        tier_root is not None
+        and not is_contained_track_file(track.path, tier_root)
+    ):
+        print(
+            f"ERROR: refusing to rename '{track.name}': {track.path} is a"
+            " symlink or resolves outside its tier. Nothing was changed."
+        )
         return 1
 
     if new_slug == track.name:
