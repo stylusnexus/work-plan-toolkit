@@ -11,6 +11,20 @@ sys.path.insert(0, str(SKILL_ROOT))
 import commands.export as export_cmd
 
 
+_BUDGET_PATCH = None
+
+
+def setUpModule():
+    # Never let these offline tests read the real GitHub budget (#630).
+    global _BUDGET_PATCH
+    _BUDGET_PATCH = patch("commands.export.rate_limit.read_graphql_budget", return_value=None)
+    _BUDGET_PATCH.start()
+
+
+def tearDownModule():
+    _BUDGET_PATCH.stop()
+
+
 def _track(name, repo, issues, *, has_frontmatter=True, status="active"):
     return SimpleNamespace(
         name=name,

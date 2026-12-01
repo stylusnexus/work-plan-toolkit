@@ -10,7 +10,7 @@ from lib.github_state import (
 from lib.git_state import hot_issue_numbers, paths_last_commit_dates
 from lib.export_model import build_export, track_key
 from lib.prompts import parse_flags
-from lib import doc_discovery, manifest
+from lib import doc_discovery, manifest, rate_limit
 from lib import verdict as verdict_mod
 from commands.plan_status import evaluate_doc
 
@@ -123,8 +123,15 @@ def run(args: list[str]) -> int:
                 seen_for_repo.append(n)
                 seen_set.add(n)
 
+    # GitHub budget (#630): one free REST read per run. When it is nearly spent,
+    # skip every GitHub phase (a failed chunk would otherwise trigger a burst of
+    # per-issue fallback calls) and emit the local data with a marker instead.
+    # An unreadable budget (None) changes nothing.
+    budget = rate_limit.read_graphql_budget()
+    skip_github = rate_limit.is_low(budget)
+
     # Bulk-fetch per repo (one gh call per repo) with per-issue fallback for misses.
-    issue_map = fetch_export_issues(repo_to_numbers)
+    issue_map = {} if skip_github else fetch_export_issues(repo_to_numbers)
 
     # First-seen order (not a set): out["untracked"] below iterates this
     # directly to build JSON output, and Python's hash randomization makes set
@@ -141,10 +148,14 @@ def run(args: list[str]) -> int:
     # linearly with repo count). Compute the full repo sets up front and fetch
     # both concurrently — same shape as fetch_export_issues above — instead of
     # blocking on one repo's network round-trip before starting the next.
-    visibility = fetch_visibility_concurrent(
-        list(dict.fromkeys(tracked_repos + config_repo_slugs))
-    )
-    open_issues_by_repo = fetch_open_issues_concurrent(tracked_repos)
+    if skip_github:
+        visibility = {}
+        open_issues_by_repo = {}
+    else:
+        visibility = fetch_visibility_concurrent(
+            list(dict.fromkeys(tracked_repos + config_repo_slugs))
+        )
+        open_issues_by_repo = fetch_open_issues_concurrent(tracked_repos)
 
     # Reassemble per-track lists, preserving each track's declared issue order.
     # Canonical track identity keeps same-named tracks in different repos apart.
@@ -285,7 +296,8 @@ def run(args: list[str]) -> int:
                      hot_by_track=hot_by_track,
                      next_up_default=next_up_default,
                      tier_duplicates=tier_duplicates,
-                     fetch_failed_repos=fetch_failed_repos),
+                     fetch_failed_repos=fetch_failed_repos,
+                     github_rate_limit=rate_limit.export_field(budget, skip_github)),
         indent=2,
     ))
     return 0
