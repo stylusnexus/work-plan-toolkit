@@ -605,6 +605,9 @@ export function takeLocalCopy(
   const history =
     "Earlier versions stay in the branch's git history, and teammates who already " +
     "pulled keep their copies.";
+  const pending =
+    "The push sends the whole plan branch. If it holds other unpushed commits, " +
+    "they are listed for your approval before anything is pushed.";
   const publicWarning =
     `⚠ “${repo}” is PUBLIC. This does not make the plans private.\n\n` +
     "Anyone can still read earlier versions in the plan branch's git history, and " +
@@ -612,7 +615,9 @@ export function takeLocalCopy(
     "treat that text as already exposed. Removing it from history needs a history rewrite.";
   return {
     title: `Take ${count} shared ${noun} of “${repo}” local-only?`,
-    detail: isPublic ? `${publicWarning}\n\n${move}` : `${move}\n\n${history}`,
+    detail: isPublic
+      ? `${publicWarning}\n\n${move}\n\n${pending}`
+      : `${move}\n\n${history}\n\n${pending}`,
     button: isPublic ? "Take Local-Only Anyway" : "Take Local-Only",
     toast:
       `Work Plan: moved ${count} ${noun} of ${repo} to your private notes and off the plan branch. ` +

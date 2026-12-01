@@ -47,12 +47,13 @@ class UnshareTrackTest(unittest.TestCase):
              mock.patch("commands.unshare_track.find_track_by_name",
                         side_effect=lambda n, ts, repo=None: next(
                             (t for t in ts if t.name == n), None)), \
+             mock.patch("commands.unshare_track.pw.outgoing_commits", return_value=("tip0", [])), \
              mock.patch("commands.unshare_track.pw.resolve_push_destination",
                         return_value=dest), \
              mock.patch("commands.unshare_track.pw.shared_tier_dir", return_value=shared), \
              mock.patch("commands.unshare_track.pw.commit_shared_tier",
                         return_value=commit_sha) as mcommit, \
-             mock.patch("commands.unshare_track.pw.push_plan_branch",
+             mock.patch("commands.unshare_track.pw.push_commit",
                         return_value=proc) as mpush:
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):

@@ -26,7 +26,7 @@ from lib.tracks import (
 )
 from lib import plan_worktree as pw
 from lib.write_guard import (
-    needs_confirm, make_token, valid_token, unverified_destination_gate,
+    needs_confirm, make_token, valid_token, push_approval_gate,
 )
 from lib.prompts import parse_flags
 
@@ -87,19 +87,31 @@ def run(args: list) -> int:
     if not no_push:
         push_dest, dest_err, odd_url = pw.resolve_push_destination(
             Path(local).expanduser(), github)
-        if odd_url:
-            # Not a verifiable match for the configured repo: approval bound
-            # to this exact URL (visibility unknown -> always asks).
-            gate = unverified_destination_gate(
-                odd_url, "push-track", track.name, branch, flags.get("--confirm"))
+        if push_dest is None and not odd_url:
+            print(f"ERROR: {dest_err}", file=sys.stderr)
+            return 1
+        # Record what a push would publish RIGHT NOW (the remote's real tip,
+        # #616). The command's own commit does not exist yet, so everything
+        # listed is someone else's. Fails closed if it cannot be read.
+        state = pw.outgoing_commits(Path(local).expanduser(), branch)
+        if state is None:
+            print(f"ERROR: could not read the unpushed commits on '{branch}' "
+                  "from the remote; refusing to push.", file=sys.stderr)
+            return 1
+        push_tip, pending = state
+        confirm = flags.get("--confirm")
+        if odd_url or pending:
+            # Unverifiable destination and/or other unpushed commits: one
+            # approval, bound to destination + command + track + exact list.
+            gate = push_approval_gate(
+                odd_url or push_dest, "push-track", track.name, branch,
+                pending, confirm, unverified=bool(odd_url),
+                is_public=needs_confirm(push_dest, cfg) if push_dest else True,
+                action=f"promoting '{track.name}'")
             if gate:
                 print(gate)
                 return 0
-        elif push_dest is None:
-            print(f"ERROR: {dest_err}", file=sys.stderr)
-            return 1
         elif needs_confirm(push_dest, cfg):
-            confirm = flags.get("--confirm")
             if not (isinstance(confirm, str)
                     and valid_token(confirm, push_dest, track.name)):
                 print(_needs_confirm_json(push_dest, branch, track.name))
@@ -147,7 +159,7 @@ def run(args: list) -> int:
               f"{sha}). Run `plan-branch push {track.folder}` to share it.")
         return 0
 
-    proc = pw.push_plan_branch(Path(local).expanduser(), branch)
+    proc = pw.push_commit(Path(local).expanduser(), branch, push_tip)
     if proc is None or proc.returncode != 0:
         err = (getattr(proc, "stderr", "") or "").strip()
         if "protected" in err.lower() or "pull request" in err.lower():

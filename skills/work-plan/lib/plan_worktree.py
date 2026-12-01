@@ -520,6 +520,90 @@ def _redact(url: str) -> str:
     return re.sub(r"^([a-z][a-z0-9+.-]*://)[^/@:]*:[^/@]*@", r"\1", url, flags=re.I)
 
 
+def _rev(cwd, ref: str):
+    """Full sha of `ref` (a commit), or None."""
+    proc = _git(cwd, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}")
+    if proc is None or proc.returncode != 0:
+        return None
+    return proc.stdout.strip() or None
+
+
+def outgoing_commits(local_path: Path, branch: str):
+    """What a push of `branch` would publish (#616): `(tip, commits)` where
+    `tip` is the local branch tip right now and `commits` is
+    `[(sha, subject), ...]`, oldest first.
+
+    The range base is the REMOTE's real tip (`git ls-remote` against the push
+    URL, fetching its objects if we lack them), not the possibly stale local
+    `origin/<branch>` ref. A remote without the branch means ALL local commits
+    are outgoing. Returns None when anything cannot be read, so callers fail
+    closed instead of treating "couldn't tell" as "nothing pending". Never
+    raises."""
+    local_path = Path(local_path).expanduser()
+    tip = _rev(local_path, f"refs/heads/{branch}")
+    if tip is None:
+        return None
+    url_proc = _git(local_path, "remote", "get-url", "--push", "origin")
+    if url_proc is None or url_proc.returncode != 0:
+        return None
+    url = (url_proc.stdout.splitlines() or [""])[0].strip()
+    if not url:
+        return None
+    ls = _git(local_path, "ls-remote", "--", url, f"refs/heads/{branch}",
+              timeout=60)
+    if ls is None or ls.returncode != 0:
+        return None
+    remote_tip = ""
+    for ln in ls.stdout.splitlines():
+        sha, _, ref = ln.partition("\t")
+        if ref.strip() == f"refs/heads/{branch}":
+            remote_tip = sha.strip()
+    if not remote_tip:
+        rng = tip
+    else:
+        if _rev(local_path, remote_tip) is None:
+            fetched = _git(local_path, "fetch", "--quiet", "--", url,
+                           f"refs/heads/{branch}", timeout=120)
+            if fetched is None or fetched.returncode != 0 \
+                    or _rev(local_path, remote_tip) is None:
+                return None
+        rng = f"{remote_tip}..{tip}"
+    proc = _git(local_path, "log", "--reverse", "--no-color",
+                "--format=%H%x09%s", rng)
+    if proc is None or proc.returncode != 0:
+        return None
+    out = []
+    for ln in proc.stdout.splitlines():
+        sha, _, subject = ln.partition("\t")
+        if sha.strip():
+            out.append((sha.strip(), subject.strip()))
+    return tip, out
+
+
+def push_commit(local_path: Path, branch: str, expected_tip: str):
+    """Push exactly the command's own commit (#616). `expected_tip` is the
+    branch tip recorded when the outgoing list was approved; the branch tip
+    must now be ONE commit on top of it (the command's own), otherwise
+    something else landed on the branch since the list was shown and nothing
+    is pushed (the commit stays local). Pushes `<sha>:refs/heads/<branch>`, then
+    sets the upstream separately. Returns a CompletedProcess (inspect
+    .returncode / .stderr) or None if git couldn't run. Never raises."""
+    local_path = Path(local_path).expanduser()
+    head = _rev(local_path, f"refs/heads/{branch}")
+    parent = _rev(local_path, f"refs/heads/{branch}~1") if head else None
+    if head is None or parent is None or parent != expected_tip:
+        return subprocess.CompletedProcess(
+            [], 1, "",
+            f"the plan branch '{branch}' changed after the outgoing commit list "
+            "was shown, so nothing was pushed and the new commit stays local. "
+            "Review the branch, then re-run or `plan-branch push`.")
+    proc = _git(local_path, "push", "origin", f"{head}:refs/heads/{branch}",
+                timeout=120)
+    if proc is not None and proc.returncode == 0:
+        _git(local_path, "branch", f"--set-upstream-to=origin/{branch}", branch)
+    return proc
+
+
 def push_plan_branch(local_path: Path, branch: str):
     """Push `branch` to origin, setting upstream. Returns the CompletedProcess
     (inspect .returncode / .stderr — the caller surfaces protected-branch and
