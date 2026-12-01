@@ -185,6 +185,11 @@ def run(args: list[str]) -> int:
             continue
         tracked = set(repo_to_numbers.get(repo, []))
         untracked_by_repo[repo] = [r for r in open_rows if r.get("number") not in tracked]
+    # Repos that lost referenced issues to a GitHub rate limit or the fallback
+    # cap are reported the same way; their open-issue list is still valid.
+    for repo in getattr(issue_map, "unavailable_repos", ()):
+        if repo not in fetch_failed_repos:
+            fetch_failed_repos.append(repo)
 
     # Every CONFIGURED repo, regardless of whether any track references it (#288).
     # Lets the viewer show a registered-but-empty repo so the user can start

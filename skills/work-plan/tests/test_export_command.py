@@ -440,6 +440,20 @@ class ExportCommandUntrackedTest(unittest.TestCase):
             _SHARED_REPO, [u["repo"] for u in out["untracked"]],
         )
 
+    def test_rate_limited_issue_fetch_surfaces_in_github_fetch_errors(self):
+        """A repo that lost issues to a rate limit (fetch_export_issues marks it
+        in unavailable_repos) appears in github_fetch_errors, but its open-issue
+        list is still valid so untracked is kept."""
+        from lib.github_state import ExportIssueMap
+        tracks = [_track("alpha", _SHARED_REPO, [1])]
+        export_map = ExportIssueMap()
+        export_map.unavailable_repos = [_SHARED_REPO]
+        open_rows = {_SHARED_REPO: [_ISSUE_A, _ISSUE_B]}
+        rc, out = self._run_with_mocks(tracks, export_map, open_rows)
+        self.assertEqual(rc, 0)
+        self.assertEqual(out["github_fetch_errors"], [_SHARED_REPO])
+        self.assertIn(_SHARED_REPO, [u["repo"] for u in out["untracked"]])
+
     def test_no_fetch_failures_yields_empty_github_fetch_errors(self):
         tracks = [_track("alpha", _SHARED_REPO, [1])]
         export_map = {(_SHARED_REPO, 1): _ISSUE_A}
