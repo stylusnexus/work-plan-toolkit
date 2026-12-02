@@ -1,4 +1,5 @@
 import type { Export } from "./model.ts";
+import { sanitizeNextUp } from "./cli.ts";
 
 // ---------------------------------------------------------------------------
 // Last-good tree persistence (#485)
@@ -118,10 +119,16 @@ export function readSnapshot(store: SnapshotStore, now: number): Snapshot | null
   }
   if (!Array.isArray((snap.export as Export).tracks)) return null;
 
+  // A snapshot saved by an older build skipped the next_up check that
+  // exportJson now applies, so apply it here too before the tree uses it.
+  const exp = snap.export as Export;
+  const tracks = exp.tracks.map(t =>
+    typeof t === "object" && t !== null ? { ...t, next_up: sanitizeNextUp(t.next_up) } : t);
+
   return {
     version: SNAPSHOT_VERSION,
     savedAt: snap.savedAt,
-    export: snap.export as Export,
+    export: { ...exp, tracks },
     wasAuthenticated: snap.wasAuthenticated === true,
   };
 }

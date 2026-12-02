@@ -19,7 +19,7 @@ import type { Export } from "./model.ts";
 // ---------------------------------------------------------------------------
 
 const EXPORT = {
-  tracks: [{ name: "alpha", repo: "o/r" }],
+  tracks: [{ name: "alpha", repo: "o/r", next_up: [] }],
   repos: [{ github: "o/r" }],
 } as unknown as Export;
 
@@ -136,5 +136,21 @@ describe("authCache", () => {
     const before = store.written;
     readSnapshot(store, NOW);
     assert.equal(store.written, before);
+  });
+});
+
+describe("authCache — restored next_up", () => {
+  test("a restored snapshot drops hostile next_up entries", () => {
+    const attack = '1"><img src=x onerror=alert(1)><button data-inprogress="999">';
+    const hostile = {
+      tracks: [
+        { name: "alpha", repo: "o/r", next_up: [attack, 7, -1, 2.5, "8", 2 ** 53] },
+        { name: "beta", repo: "o/r", next_up: attack },
+        { name: "gamma", repo: "o/r" },
+      ],
+    } as unknown as Export;
+    const store = memStore(makeSnapshot(hostile, { authenticated: true }, NOW));
+    const got = readSnapshot(store, NOW);
+    assert.deepEqual(got?.export.tracks.map(t => t.next_up), [[7], [], []]);
   });
 });
