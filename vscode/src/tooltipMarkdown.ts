@@ -9,29 +9,46 @@
  * can never become a link, an image, HTML, a theme icon or formatting. The
  * extension's own formatting is written here as fixed strings.
  *
+ * Theme icons need extra care: VS Code draws `$(name)` AFTER the markdown
+ * parser runs, on the parser's HTML output, and skips a match only when a
+ * backslash sits directly before it in that output. A plain markdown escape
+ * (`\$\(`) is consumed by the parser, so it would still draw the icon.
+ *
  * Pure (no `vscode` import) so the escaping is unit-testable.
  */
 
 /**
+ * VS Code's theme-icon syntax: `$(name)` or `$(name~modifier)`. Mirrors
+ * `iconNameExpression` / `iconModifierExpression` in the workbench.
+ */
+const ICON_START = /\$\((?=[A-Za-z0-9-]+(?:~[A-Za-z]+)?\))/;
+const ICON_OR_PUNCT = new RegExp(`${ICON_START.source}|[!-/:-@[-\`{-~]`, "g");
+
+/**
  * Escape a value so markdown shows it as plain text. CommonMark lets any ASCII
  * punctuation be backslash-escaped, so escaping all of it neutralises links,
- * images, emphasis, code spans, raw HTML, entities, autolinks (`https\:`),
- * block markers and `$(icon)` syntax in one rule. Line breaks collapse to a
- * space so a value can't start a new block.
+ * images, emphasis, code spans, raw HTML, entities, autolinks (`https\:`) and
+ * block markers in one rule. A `$(` that would start a theme icon becomes
+ * `\\\$\(`: the parser turns that into `\$(`, which VS Code treats as an
+ * escaped icon and shows literally. Line breaks collapse to a space so a
+ * value can't start a new block.
  */
 export function mdText(value: unknown): string {
   return String(value ?? "")
     .replace(/\r\n?|\n/g, " ")
-    .replace(/[!-/:-@[-`{-~]/g, "\\$&");
+    .replace(ICON_OR_PUNCT, (m) => (m.length === 2 ? "\\\\\\$\\(" : `\\${m}`));
 }
 
 /**
  * Wrap a value in a code span. Backslash escapes don't work inside code spans,
  * so the fence is one backtick longer than the longest backtick run in the
- * value; nothing inside a code span is parsed as markdown, HTML or an icon.
+ * value. Markdown and HTML inside a code span stay literal, but VS Code still
+ * draws theme icons in it and nothing there can escape them, so a value that
+ * contains `$(name)` is shown as escaped plain text instead.
  */
 export function mdCode(value: unknown): string {
   const text = String(value ?? "").replace(/\r\n?|\n/g, " ");
+  if (ICON_START.test(text)) return mdText(text);
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((r) => r.length));
   const fence = "`".repeat(longest + 1);
   const pad = text.startsWith("`") || text.endsWith("`") || text.startsWith(" ") ? " " : "";

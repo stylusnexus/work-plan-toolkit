@@ -1,5 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   mdText,
   mdCode,
@@ -25,6 +28,25 @@ const HOSTILE = [
 ];
 
 /**
+ * Model of how VS Code shows a tooltip's plain-text markdown (no code spans),
+ * copied from the workbench's markdown renderer:
+ *   1. with supportThemeIcons, `\$(name)` gets one more backslash before parsing;
+ *   2. the markdown parser turns `\X` (X = ASCII punctuation) into X;
+ *   3. on the parser's output, `$(name)` becomes an icon unless a backslash
+ *      sits right before it, in which case it is shown as literal `$(name)`.
+ * Icons come back as `<ICON:name>` so a test can see one was drawn.
+ */
+const ICON = "\\$\\([A-Za-z0-9-]+(?:~[A-Za-z]+)?\\)";
+function renderLikeVsCode(md: string): string {
+  const pre = md.replace(new RegExp(`\\\\${ICON}`, "g"), (o) => `\\${o}`);
+  const parsed = pre.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+  return parsed.replace(
+    /(\\)?\$\(([A-Za-z0-9-]+(?:~[A-Za-z]+)?)\)/g,
+    (_m, esc: string | undefined, name: string) => (esc ? `$(${name})` : `<ICON:${name}>`),
+  );
+}
+
+/**
  * Remove every backslash escape, leaving only markdown syntax that would still
  * be live. Any markdown-significant character left after this was NOT escaped.
  */
@@ -47,8 +69,8 @@ describe("mdText", () => {
       const out = mdText(value);
       assert.doesNotMatch(unescapedSyntax(out), /[[\]()<>`*_~$&!#:]/);
       assert.doesNotMatch(out, /\n/);
-      // Un-escaping gives back the original text (newlines become spaces).
-      assert.equal(out.replace(/\\(.)/g, "$1"), value.replace(/\n/g, " "));
+      // VS Code shows the original text (newlines become spaces), no icons.
+      assert.equal(renderLikeVsCode(out), value.replace(/\n/g, " "));
     });
   }
 
@@ -58,7 +80,26 @@ describe("mdText", () => {
 
   test("escapes HTML and theme icons", () => {
     assert.equal(mdText("<img src=x>"), "\\<img src\\=x\\>");
-    assert.equal(mdText("$(warning)"), "\\$\\(warning\\)");
+    // `\\\$\(` parses to `\$(`, which VS Code treats as an escaped icon.
+    assert.equal(mdText("$(warning)"), "\\\\\\$\\(warning\\)");
+  });
+
+  test("theme icons in untrusted text are shown literally, not drawn", () => {
+    for (const value of ["$(verified) Approved", "x $(check~spin) y", "\\$(lock)", "$(a)$(b)"]) {
+      const shown = renderLikeVsCode(mdText(value));
+      assert.doesNotMatch(shown, /<ICON:/, `icon drawn for ${JSON.stringify(value)}`);
+      assert.equal(shown, value);
+    }
+  });
+
+  test("a $ or ( that is not an icon gets a plain escape", () => {
+    assert.equal(mdText("$5 (approx)"), "\\$5 \\(approx\\)");
+    assert.equal(renderLikeVsCode(mdText("$(foo bar)")), "$(foo bar)");
+  });
+
+  test("the render model draws an icon from the old single escape", () => {
+    // Guards the model itself: this is the output the first fix produced.
+    assert.equal(renderLikeVsCode("\\$\\(verified\\) Approved"), "<ICON:verified> Approved");
   });
 
   test("leaves plain words alone", () => {
@@ -83,6 +124,14 @@ describe("mdCode", () => {
 
   test("collapses newlines so the span cannot be broken out of", () => {
     assert.equal(mdCode("a\n# b"), "`a # b`");
+  });
+
+  test("a value with a theme icon is not put in a code span", () => {
+    // Icons are drawn inside code spans too, and can't be escaped there.
+    for (const value of ["$(verified)", "docs/$(check~spin).md"]) {
+      assert.equal(mdCode(value), mdText(value));
+      assert.doesNotMatch(renderLikeVsCode(mdCode(value)), /<ICON:/);
+    }
   });
 
   test("plain path is unchanged inside one fence", () => {
@@ -181,5 +230,56 @@ describe("tooltip builders escape untrusted values", () => {
   test("unregistered repo tooltip keeps a hostile slug inside the code span", () => {
     const md = unregisteredRepoTooltipMarkdown("o/r`<img src=x>");
     assert.ok(md.startsWith("``o/r`<img src=x>`` has tracks"));
+  });
+});
+
+// The builders only help if the tree views use them. These read the sources
+// (tree.ts and plansTree.ts import `vscode`, so they can't be loaded here) and
+// fail if a tooltip goes back to hand-built markdown.
+describe("tree views build tooltips only through the escaping builders", () => {
+  const srcDir = dirname(fileURLToPath(import.meta.url));
+  const read = (f: string): string => readFileSync(join(srcDir, f), "utf8");
+  const BUILDERS = [
+    "trackTooltipMarkdown",
+    "suggestedIssueTooltipMarkdown",
+    "tierDupTooltipMarkdown",
+    "unregisteredRepoTooltipMarkdown",
+    "planDocTooltipMarkdown",
+  ];
+  const sources = readdirSync(srcDir, { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts") && f !== "tooltipMarkdown.ts");
+
+  test("every appendMarkdown call passes a builder's result", () => {
+    for (const f of sources) {
+      for (const m of read(f).matchAll(/\.appendMarkdown\(\s*([A-Za-z_$][\w$]*)?/g)) {
+        assert.ok(
+          m[1] && BUILDERS.includes(m[1]),
+          `${f}: appendMarkdown(${m[1] ?? "<expression>"}...) bypasses the tooltip builders`,
+        );
+      }
+    }
+  });
+
+  test("each builder is used at its call site", () => {
+    const expected: Record<string, string[]> = {
+      "tree.ts": ["trackTooltipMarkdown", "suggestedIssueTooltipMarkdown", "tierDupTooltipMarkdown"],
+      "plansTree.ts": ["unregisteredRepoTooltipMarkdown", "planDocTooltipMarkdown"],
+    };
+    for (const [f, names] of Object.entries(expected)) {
+      const text = read(f);
+      for (const name of names) {
+        assert.match(text, new RegExp(`\\.appendMarkdown\\(\\s*${name}\\(`), `${f} no longer uses ${name}`);
+      }
+    }
+  });
+
+  test("no MarkdownString is trusted or built from a raw string", () => {
+    for (const f of sources) {
+      const text = read(f);
+      assert.doesNotMatch(text, /\.isTrusted\s*=|isTrusted\s*:\s*(true|\{)/, `${f} enables command-link trust`);
+      for (const m of text.matchAll(/new vscode\.MarkdownString\(([^)]*)\)/g)) {
+        assert.equal(m[1].replace(/\s/g, ""), "undefined,true", `${f}: new MarkdownString(${m[1]})`);
+      }
+    }
   });
 });
