@@ -168,6 +168,11 @@ export class WorkPlanPanel {
     return instance;
   }
 
+  /** True while the panel is on screen (#628: keeps background refresh alive). */
+  get visible(): boolean {
+    return this._panel.visible;
+  }
+
   /** Returns the singleton if it exists, otherwise undefined. */
   static getCurrent(): WorkPlanPanel | undefined {
     return WorkPlanPanel._instance;

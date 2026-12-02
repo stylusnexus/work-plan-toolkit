@@ -24,6 +24,10 @@ import {
   suggestNextUp,
   doctorScan,
   doctorReport,
+  makeSpawnRunner,
+  cliTimeoutMs,
+  CLI_TIMEOUT_MS,
+  CLI_LONG_TIMEOUT_MS,
 } from "./cli.ts";
 import type { Export } from "./model.ts";
 import { makeIssue } from "./testFixtures.ts";
@@ -996,5 +1000,43 @@ describe("doctorReport", () => {
     const stdout = payload({ checks: [CHECK, { id: 5 }, null, { id: "x", status: "weird", message: "m" }, "str"] });
     const out = await doctorReport(fakeRunner({ code: 0, stdout, stderr: "" }));
     assert.equal(out.kind === "report" && out.report.checks.length, 1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Spawn timeout (#628)
+// ---------------------------------------------------------------------------
+
+describe("makeSpawnRunner timeout (#628)", () => {
+  test("kills a hung child and rejects with a CliError", async () => {
+    // node itself is the "CLI": `-e` sleeps far longer than the 150 ms bound.
+    const run = makeSpawnRunner(process.execPath, { defaultMs: 150, longMs: 150 });
+    const started = Date.now();
+    await assert.rejects(
+      run(["-e", "setTimeout(() => {}, 60000)"]),
+      (err: unknown) => {
+        assert.ok(err instanceof CliError);
+        assert.match(err.message, /timed out after/);
+        assert.equal(err.code, -1);
+        assert.equal(err.notFound, false);
+        return true;
+      },
+    );
+    assert.ok(Date.now() - started < 5000, "rejected promptly, not after the child's sleep");
+  });
+
+  test("a child that finishes inside the bound still resolves normally", async () => {
+    const run = makeSpawnRunner(process.execPath, { defaultMs: 5000, longMs: 5000 });
+    const res = await run(["-e", "process.stdout.write('ok')"]);
+    assert.deepEqual(res, { code: 0, stdout: "ok", stderr: "" });
+  });
+
+  test("long-running verbs get the longer bound; export stays on the default", () => {
+    assert.equal(cliTimeoutMs(["export", "--json"]), CLI_TIMEOUT_MS);
+    assert.equal(cliTimeoutMs(["auth-status", "--json"]), CLI_TIMEOUT_MS);
+    for (const v of ["push-track", "refresh-md", "hygiene", "reconcile", "init-repo", "auto-triage", "handoff"]) {
+      assert.equal(cliTimeoutMs([v]), CLI_LONG_TIMEOUT_MS, v);
+    }
+    assert.ok(CLI_TIMEOUT_MS >= 120_000 && CLI_LONG_TIMEOUT_MS > CLI_TIMEOUT_MS);
   });
 });
