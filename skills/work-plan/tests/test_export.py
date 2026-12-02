@@ -808,3 +808,44 @@ class BlockedByExportTest(unittest.TestCase):
         got = out["tracks"][0]["issues"][0]
         self.assertEqual(got["blocked_by"], [])
         self.assertEqual(got["blocking"], [])
+
+
+class BuildExportNextUpValidationTest(unittest.TestCase):
+    """Hostile or malformed next_up entries are dropped, never exported."""
+
+    def _next_up(self, next_up):
+        track = _track("t1", "o/r", [1])
+        track.meta["next_up"] = next_up
+        raw = [{"number": 1, "title": "one", "state": "OPEN", "assignees": []}]
+        out = build_export([track], {("o/r", "t1"): raw}, {"o/r": "PRIVATE"}, now="t")
+        return out["tracks"][0]["next_up"]
+
+    def test_markup_string_dropped(self):
+        attack = '1"><img src=x onerror=alert(1)><button data-inprogress="999">'
+        self.assertEqual(self._next_up([attack, 1]), [1])
+
+    def test_numeric_string_dropped(self):
+        self.assertEqual(self._next_up(["2", "#3", 1]), [1])
+
+    def test_negative_and_zero_dropped(self):
+        self.assertEqual(self._next_up([-5, 0, 1]), [1])
+
+    def test_float_dropped(self):
+        self.assertEqual(self._next_up([1.5, 2.0, 1]), [1])
+
+    def test_bool_dropped(self):
+        self.assertEqual(self._next_up([True, False, 1]), [1])
+
+    def test_huge_int_dropped(self):
+        self.assertEqual(self._next_up([2**53, 10**30, 2**53 - 1]), [2**53 - 1])
+
+    def test_nested_values_dropped(self):
+        self.assertEqual(self._next_up([[1], {"n": 1}, None, 1]), [1])
+
+    def test_non_list_next_up_exports_empty(self):
+        self.assertEqual(self._next_up("1, 2"), [])
+        self.assertEqual(self._next_up(7), [])
+
+    def test_export_json_serialises_with_hostile_next_up(self):
+        out = self._next_up(['"><script>x</script>', 1])
+        self.assertEqual(json.loads(json.dumps(out)), [1])

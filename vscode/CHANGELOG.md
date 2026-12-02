@@ -6,6 +6,16 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.25.1] - 2026-12-02
+
+### Fixed
+
+- **Safer handling of text and numbers from issues, tracks and plans.** Hover
+  text and numbers shown in the viewer are now escaped or checked before they
+  are displayed, Next Up entries must be valid issue numbers, and the viewer no
+  longer acts on an issue from a view that has been replaced. Update the CLI to
+  get the matching Next Up check at export.
+
 ## [0.25.0] - 2026-12-02
 
 ### Added
