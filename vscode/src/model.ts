@@ -219,6 +219,16 @@ export interface TierDuplicate {
   safe: boolean;
 }
 
+/** GitHub GraphQL budget snapshot (#630). `skipped` means the CLI skipped its
+ *  GitHub phases, so the export carries no issue data. */
+export interface GithubRateLimit {
+  remaining: number;
+  limit: number;
+  reset_epoch: number;
+  reset_iso: string;
+  skipped: boolean;
+}
+
 /** Root shape emitted by `work-plan export --json`. */
 export interface Export {
   schema: number;
@@ -234,6 +244,9 @@ export interface Export {
    *  per-repo warning and retains last-good `untracked` data for these instead
    *  of treating the omission as a confirmed-empty answer (additive). */
   github_fetch_errors?: string[];
+  /** GitHub GraphQL budget at export time; null/absent when unreadable or an
+   *  older CLI (#630, additive). */
+  github_rate_limit?: GithubRateLimit | null;
 }
 
 /** A plan/spec doc with its plan-status verdict (#164). */

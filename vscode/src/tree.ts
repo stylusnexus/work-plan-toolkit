@@ -14,6 +14,7 @@ import type { AuthState } from "./cli.ts";
 import { SingleFlight } from "./singleFlight.ts";
 import { fitsSizeCap, makeSnapshot, readSnapshot, shouldPersist } from "./authCache.ts";
 import type { SnapshotStore } from "./authCache.ts";
+import { keepLastGoodIssues, pausedUntilMs } from "./rateLimit.ts";
 
 // Re-export the node types so extension.ts only needs to import from tree.ts.
 export type { RepoNode, TrackNode, UntrackedGroupNode, UntrackedIssueNode, EmptyRepoNode, FetchUntrackedNode, TierDupWarningNode, SuggestedGroupNode, SuggestedIssueNode, NeedsReviewGroupNode };
@@ -347,6 +348,11 @@ export class WorkPlanTreeProvider
     this._lensSource = "auto";
   }
 
+  /** Epoch ms GitHub's rate limit resets while issue data is paused, else null (#630). */
+  get rateLimitPausedUntil(): number | null {
+    return pausedUntilMs(this.cache, Date.now());
+  }
+
   /** Epoch ms the last refresh finished (#628), null if none has yet. */
   get lastRefreshFinishedAt(): number | null {
     return this._lastRefreshFinishedAt;
@@ -449,6 +455,9 @@ export class WorkPlanTreeProvider
           return;
         }
 
+        // A rate-limit-skipped export has no issue data: keep the last-good
+        // issues instead of blanking the tree (#630).
+        loaded = keepLastGoodIssues(loaded, this.cache);
         this.cache = loaded;
         // Persist it as the last-good tree so a reload during a later network
         // blip has something to fall back on (#485).
