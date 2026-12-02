@@ -267,8 +267,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.25.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.25.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.25.1** — **Safer display of issue, track and plan text.** Hover text and numbers from your data are escaped or checked before they are shown, Next Up entries must be valid issue numbers, and the viewer ignores actions from a view that has been replaced. Update the CLI for the matching export check.
 - **v0.25.0** — **Cheaper, calmer refreshes.** A refresh now costs about 50 GitHub requests instead of 500–1,000, background refreshes merge instead of piling up, and below 250 requests left the viewer pauses automatic refreshes until the limit resets while keeping the issue data you have. Also tightens symlink and push-approval checks. Works with the current CLI; update the CLI for the full effect.
 - **v0.24.2** — **Readable issue chains.** In Critical path, linked tracks and other non-issue items now show their names, on screen and in copied text, instead of codes such as `k_0`.
 - **v0.24.1** — **Security update to the graph library.** Mermaid 12.3.0 brings a newer content-cleaning library that addresses two published advisories (GHSA-55q2-fjhq-7xh7, GHSA-6688-9rhm-gjv2). No CLI change is required.

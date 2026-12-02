@@ -1489,3 +1489,16 @@ describe("renderDetail — table controls (#598)", () => {
     assert.ok(out.includes('<span id="work-plan-empty-text">No owned issues</span>'));
   });
 });
+
+describe("renderDetail — hostile next_up is escaped", () => {
+  it("never emits raw markup or a clickable action from a next_up entry", () => {
+    const attack = '1"><img src=x onerror=alert(1)><button data-inprogress="999">x</button>';
+    const html = renderDetail({
+      ...platformHealth,
+      next_up: [attack as unknown as number],
+    });
+    assert.ok(!html.includes("<img"), `raw <img> leaked:\n${html}`);
+    assert.ok(!html.includes('data-inprogress="999"'), `injected action leaked:\n${html}`);
+    assert.ok(html.includes("&lt;img src=x onerror=alert(1)&gt;"), `expected escaped text:\n${html}`);
+  });
+});

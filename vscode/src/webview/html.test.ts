@@ -1360,7 +1360,7 @@ describe("issue table script in the page (#598)", () => {
     const r = run(true);
     assert.equal(r.logged.length, 1);
     r.doc.querySelector(".move-btn")!.click();
-    assert.deepEqual(r.posted, [{ type: "moveIssue", number: 4 }]);
+    assert.deepEqual(r.posted, [{ type: "moveIssue", number: 4, gen: 0 }]);
   });
 
   it("merges the flow format into saved state", () => {

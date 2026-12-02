@@ -7,6 +7,7 @@
 import type { Track, Issue, TrackPlan, IssueDep } from "../model.ts";
 import { blockerIssue, trackKeyFromParts, trackRepoQualifier } from "../model.ts";
 import { describeActivity, lastActivityRaw } from "../recency.ts";
+import { safeInt } from "./safeInt.ts";
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -42,13 +43,13 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
   // -------------------------------------------------------------------------
 
   parts.push(
-    `<p class="rollup"><b>Owned issues:</b> ${track.rollup.open} open · ${track.rollup.closed} closed</p>`,
+    `<p class="rollup"><b>Owned issues:</b> ${safeInt(track.rollup.open)} open · ${safeInt(track.rollup.closed)} closed</p>`,
   );
   const referenceRollup = track.reference_rollup;
   const referenceTotal = (referenceRollup?.open ?? 0) + (referenceRollup?.closed ?? 0);
   if (referenceTotal > 0) {
     parts.push(
-      `<p class="rollup"><b>Referenced scope:</b> ${referenceRollup!.open} open · ${referenceRollup!.closed} closed</p>`,
+      `<p class="rollup"><b>Referenced scope:</b> ${safeInt(referenceRollup!.open)} open · ${safeInt(referenceRollup!.closed)} closed</p>`,
     );
   }
 
@@ -71,9 +72,9 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
     const pct = Math.round((track.rollup.closed / ptotal) * 100);
     parts.push(
       `<div class="progress" role="progressbar" aria-valuemin="0" ` +
-      `aria-valuemax="${ptotal}" aria-valuenow="${track.rollup.closed}" ` +
-      `aria-label="${track.rollup.closed} of ${ptotal} owned issues closed (${pct}%)">` +
-      `<div class="progress-fill" style="width:${pct}%"></div></div>`,
+      `aria-valuemax="${safeInt(ptotal)}" aria-valuenow="${safeInt(track.rollup.closed)}" ` +
+      `aria-label="${safeInt(track.rollup.closed)} of ${safeInt(ptotal)} owned issues closed (${safeInt(pct)}%)">` +
+      `<div class="progress-fill" style="width:${safeInt(pct)}%"></div></div>`,
     );
   }
 
@@ -151,7 +152,7 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
 
   if (referenceTotal > 0) {
     const allReferences = track.references ?? [];
-    parts.push(`<h3>Referenced issues (${referenceTotal})</h3>`);
+    parts.push(`<h3>Referenced issues (${safeInt(referenceTotal)})</h3>`);
     parts.push('<p>Owned by other tracks; shown for coordination and excluded from this track’s status and progress.</p>');
     parts.push('<div id="work-plan-refs-note" class="rollup" hidden></div>');
     parts.push('<table class="issues" id="work-plan-refs">');
@@ -183,7 +184,7 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
         return `<span class="chip">⛔ ${esc(String(b))}</span>`;
       }
       const title = lookupTitle(track, num);
-      const label = title !== "" ? `#${num} ${esc(title)}` : `#${num}`;
+      const label = title !== "" ? `#${safeInt(num)} ${esc(title)}` : `#${safeInt(num)}`;
       return `<span class="chip">⛔ ${label}</span>`;
     });
     parts.push(chips.join(" "));
@@ -238,7 +239,8 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
   } else {
     const steps = track.next_up.map(n => {
       const title = lookupTitle(track, n);
-      const label = title !== "" ? `#${n} ${esc(title)}` : `#${n}`;
+      const num = esc(String(n));
+      const label = title !== "" ? `#${num} ${esc(title)}` : `#${num}`;
       return `<span class="step">${label}</span>`;
     });
     parts.push(steps.join(" → "));
@@ -299,10 +301,10 @@ function planBadgeLabel(plan: TrackPlan): string {
   const glyph = plan.glyph ? `${esc(plan.glyph)} ` : "";
   const bits = [`${glyph}${esc(plan.verdict ?? "")}`.trim()];
   if (typeof plan.files_present === "number" && typeof plan.files_declared === "number") {
-    bits.push(`${plan.files_present}/${plan.files_declared} files`);
+    bits.push(`${safeInt(plan.files_present)}/${safeInt(plan.files_declared)} files`);
   }
   if (typeof plan.checkboxes_done === "number" && typeof plan.checkboxes_total === "number") {
-    bits.push(`${plan.checkboxes_done}/${plan.checkboxes_total} phases`);
+    bits.push(`${safeInt(plan.checkboxes_done)}/${safeInt(plan.checkboxes_total)} phases`);
   }
   if (plan.override) bits.push("✋ confirmed");
   else if (plan.lie_gap) bits.push("⚠ lie-gap");
@@ -314,13 +316,13 @@ function planBadgeLabel(plan: TrackPlan): string {
  *  sibling dep-detail-row for blocked_by/blocking edges (#257 B3). */
 function renderIssueRow(track: Track, issue: Issue): string {
   const numCell = track.repo
-    ? `<td class="num"><a href="https://github.com/${esc(track.repo)}/issues/${issue.number}" data-repo="${esc(track.repo)}" data-issue="${issue.number}">#${issue.number}</a></td>`
-    : `<td class="num">#${issue.number}</td>`;
+    ? `<td class="num"><a href="https://github.com/${esc(track.repo)}/issues/${safeInt(issue.number)}" data-repo="${esc(track.repo)}" data-issue="${safeInt(issue.number)}">#${safeInt(issue.number)}</a></td>`
+    : `<td class="num">#${safeInt(issue.number)}</td>`;
   // Move + Close-on-GitHub + in-progress toggle actions (#305, #271). Close and
   // toggle show only for tracked issues in a repo'd track. Close additionally
   // requires the issue to be open (nothing to close on a closed issue).
   const closeBtn = track.repo && issue.state === "open"
-    ? ` <button class="close-issue-btn" data-close="${issue.number}" title="Close #${issue.number} on GitHub" aria-label="Close issue #${issue.number} on GitHub">✕</button>`
+    ? ` <button class="close-issue-btn" data-close="${safeInt(issue.number)}" title="Close #${safeInt(issue.number)} on GitHub" aria-label="Close issue #${safeInt(issue.number)} on GitHub">✕</button>`
     : "";
   // Toggle is shown for any tracked issue in a repo'd track (open or closed),
   // since a closed issue can still carry the in-progress label. data-clear drives
@@ -329,10 +331,10 @@ function renderIssueRow(track: Track, issue: Issue): string {
   // presence only) — NOT in_progress (the union of hot-branch OR label). An
   // issue hot-branch-only (no label) correctly shows "Mark", not "Clear".
   const inProgBtn = track.repo
-    ? ` <button class="inprogress-btn" data-inprogress="${issue.number}" data-clear="${issue.in_progress_label ? "1" : "0"}" title="${issue.in_progress_label ? "Clear" : "Mark"} in-progress" aria-label="${issue.in_progress_label ? "Clear" : "Mark"} issue #${issue.number} in-progress">▶</button>`
+    ? ` <button class="inprogress-btn" data-inprogress="${safeInt(issue.number)}" data-clear="${issue.in_progress_label ? "1" : "0"}" title="${issue.in_progress_label ? "Clear" : "Mark"} in-progress" aria-label="${issue.in_progress_label ? "Clear" : "Mark"} issue #${safeInt(issue.number)} in-progress">▶</button>`
     : "";
   const moveBtn = track.repo
-    ? `<td class="move-col"><button class="move-btn" data-move="${issue.number}" title="Move to another track" aria-label="Move issue #${issue.number} to another track">↗</button>${closeBtn}${inProgBtn}</td>`
+    ? `<td class="move-col"><button class="move-btn" data-move="${safeInt(issue.number)}" title="Move to another track" aria-label="Move issue #${safeInt(issue.number)} to another track">↗</button>${closeBtn}${inProgBtn}</td>`
     : `<td class="move-col"></td>`;
   const inProgressPill = issue.in_progress
     ? ` <span class="pill in-progress" title="In progress (hot branch or work-plan:in-progress label)">in-progress</span>`
@@ -353,8 +355,8 @@ function renderIssueRow(track: Track, issue: Issue): string {
   const hasDepEdges = dedupedBlockedBy.length > 0 || blockingDeps.length > 0;
 
   const depToggleBtn = hasDepEdges
-    ? ` <button class="dep-toggle-btn" data-depissue="${issue.number}" aria-expanded="false"` +
-      ` aria-label="Show issue dependencies for #${issue.number}">⛓</button>`
+    ? ` <button class="dep-toggle-btn" data-depissue="${safeInt(issue.number)}" aria-expanded="false"` +
+      ` aria-label="Show issue dependencies for #${safeInt(issue.number)}">⛓</button>`
     : "";
 
   const depDetailRow = hasDepEdges
@@ -376,8 +378,8 @@ function renderIssueRow(track: Track, issue: Issue): string {
 /** Read-only row for an issue owned by a different track. */
 function renderReferenceRow(track: Track, issue: Issue): string {
   const numCell = track.repo
-    ? `<td class="num"><a href="https://github.com/${esc(track.repo)}/issues/${issue.number}" data-repo="${esc(track.repo)}" data-issue="${issue.number}">#${issue.number}</a></td>`
-    : `<td class="num">#${issue.number}</td>`;
+    ? `<td class="num"><a href="https://github.com/${esc(track.repo)}/issues/${safeInt(issue.number)}" data-repo="${esc(track.repo)}" data-issue="${safeInt(issue.number)}">#${safeInt(issue.number)}</a></td>`
+    : `<td class="num">#${safeInt(issue.number)}</td>`;
   return `<tr ${rowData(issue)}>${numCell}<td>${esc(issue.title)}</td><td><span class="pill ${esc(issue.state)}">${esc(issue.state)}</span></td><td class="who">${esc(issue.assignee)}</td></tr>`;
 }
 
@@ -413,7 +415,7 @@ function renderDepDetailRow(
   }
 
   return (
-    `<tr class="dep-detail-row" data-depissue="${issueNumber}" hidden>` +
+    `<tr class="dep-detail-row" data-depissue="${safeInt(issueNumber)}" hidden>` +
     `<td colspan="5">${chips.join(" ")}</td>` +
     `</tr>`
   );
@@ -422,9 +424,9 @@ function renderDepDetailRow(
 /** Renders a single dep link: same-repo → "#N title"; cross-repo → "owner/repo#N". */
 function renderDepLink(track: Track, dep: IssueDep): string {
   const label = dep.repo === track.repo
-    ? `#${dep.number}${dep.title ? " " + esc(dep.title) : ""}`
-    : `${esc(dep.repo)}#${dep.number}`;
-  return `<a href="https://github.com/${esc(dep.repo)}/issues/${dep.number}" data-repo="${esc(dep.repo)}" data-issue="${dep.number}">${label}</a>`;
+    ? `#${safeInt(dep.number)}${dep.title ? " " + esc(dep.title) : ""}`
+    : `${esc(dep.repo)}#${safeInt(dep.number)}`;
+  return `<a href="https://github.com/${esc(dep.repo)}/issues/${safeInt(dep.number)}" data-repo="${esc(dep.repo)}" data-issue="${safeInt(dep.number)}">${label}</a>`;
 }
 
 /**
@@ -452,7 +454,7 @@ function renderHeading(col: string, label: string, filterable: boolean): string 
 /** The values the page script filters and sorts on. */
 function rowData(issue: Issue): string {
   const logins = issue.assignee === "—" ? "" : issue.assignee.split(",").map(a => a.trim()).filter(Boolean).join(" ");
-  return `class="issue-row" data-num="${issue.number}" data-title="${esc(issue.title)}" data-state="${esc(issue.state)}"` +
+  return `class="issue-row" data-num="${safeInt(issue.number)}" data-title="${esc(issue.title)}" data-state="${esc(issue.state)}"` +
     ` data-wip="${issue.in_progress ? "1" : "0"}" data-assignees="${esc(logins)}"`;
 }
 
