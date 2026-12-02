@@ -1,21 +1,64 @@
 # Data Flow
 
 > Companion to: [overview.md](overview.md) · [components.md](components.md)
+>
+> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`.
 
-Sequence diagrams for the four flows that carry the most complexity:
+Flows that carry the most complexity:
 
-1. [`brief`](#brief--multi-track-snapshot) — multi-track snapshot
-2. [`handoff`](#handoff--with-claude-driven-next_up) — wrap up a work block + Claude-driven `next_up`
-3. [`orient` (track mode)](#orient--track-mode) — re-orient on a track
-4. [Two-step AI subcommands](#two-step-ai-subcommands-group--suggest-priorities) — `group` and `suggest-priorities`
+1. [Refresh and export with GitHub budget protection](#refresh-and-export-with-github-budget-protection) — what the viewer and `export --json` do to stay inside GitHub's limits
+2. [Write and push with approval gates](#write-and-push-with-approval-gates) — public-repo heads-up and push approval
+3. [`brief`](#brief--multi-track-snapshot) — multi-track snapshot
+4. [`handoff`](#handoff--with-claude-driven-next_up) — wrap up a work block + Claude-driven `next_up`
+5. [`orient` (track mode)](#orient--track-mode) — re-orient on a track
+6. [Two-step AI subcommands](#two-step-ai-subcommands-group--suggest-priorities--auto-triage) — `group`, `suggest-priorities`, `auto-triage`
+7. [Viewer: critical path and graph](#viewer-critical-path-and-graph)
 
 A note on delivery (plugin vs script) and the source-vs-runtime gap is at the [end](#delivery--install-time).
 
 ---
 
+## Refresh and export with GitHub budget protection
+
+The viewer never talks to GitHub. It runs `work-plan export --json` and shows the result. Most `gh` reads spend GitHub's hourly GraphQL budget, so both sides add limits.
+
+![Sequence: the viewer gate allows an export; the CLI reads the free rate limit; with a low budget it returns local data, otherwise it fetches issues in batches of 100 and falls back to at most 40 single fetches; the reply lists unreadable repos.](diagrams/refresh-flow.svg)
+
+*Text version:*
+
+1. **Viewer gate.** Timer, folder-watcher and window-focus refreshes ask `BackgroundRefreshGate` first. It skips when the window or view is hidden (and catches up once on return), waits until 10 s after the last export, drops a watcher event that is the echo of the extension's own write (within 3 s), and skips while GitHub is rate-limited. Manual and post-write refreshes go straight through. Overlapping refreshes are coalesced by `SingleFlight`.
+2. **Budget check.** The CLI reads `gh api rate_limit` once. That REST call is free. If the budget cannot be read, the export carries on as before.
+3. **Low budget (under 250 left).** The CLI skips visibility, issue and open-issue reads, and returns tracks with no issue data plus `github_rate_limit` (`skipped: true`, with `remaining`, `limit`, `reset_epoch`, `reset_iso`).
+4. **Otherwise.** Per repo, issues come from GraphQL in chunks of 100 (`fetch_repo_issues_graphql`). Visibility and open-issue reads run in the same bounded pool. A shared semaphore keeps at most 4 `gh` processes in flight across all of it, each with a 30 s timeout.
+5. **Fallback.** Numbers GraphQL did not return (deleted, moved, no access) get a single-issue fetch, at most 40 per export (`EXPORT_FALLBACK_CAP`). If any chunk hit a rate limit, no fallback calls are made at all, because the limit is account-wide.
+6. **Errors are data.** Repos that lost issues to a rate limit or to the cap (`unavailable_repos`), and repos whose open-issue read failed, are listed in `github_fetch_errors`. Nothing sleeps or retries.
+7. **Viewer after the reply.** If `github_rate_limit` says `skipped` (or `remaining` is under 250) and the reset time is ahead, background refreshes pause until then and a status note shows the time. A skipped export has no issue data, so `keepLastGoodIssues` copies each track's issues, roll-up and the untracked lists from the last good export. A timer fires one refresh just after the reset.
+
+Other commands read GitHub through the same batched helper: `brief` fetches once per repo (not once per track) and `fetch_issues` falls back to single fetches only when GraphQL misses a number and GitHub has not said it is rate-limiting.
+
+---
+
+## Write and push with approval gates
+
+Every write command works without a terminal: flags in, JSON out. Two kinds of gate can stop it before it changes anything.
+
+![Flowchart: a write checks repo visibility; public or unknown visibility returns a confirm token and the caller re-runs with it; a push also verifies its destination, lists outgoing commits, passes an approval gate and pushes only its own commit.](diagrams/write-push-flow.svg)
+
+*Text version:*
+
+- **Public-repo heads-up (every write).** `write_guard.needs_confirm` asks `gh` for the repo's visibility. Private: write. Public or unknown: print `{"needs_confirm": true, "reason": …, "token": …}`, exit 0, change nothing. The caller (the viewer shows a modal) re-runs with `--confirm=<token>`. Unknown visibility fails closed unless `assume_private_when_unknown: true`; public is never relaxed.
+- **Push approval (`push-track`, `unshare-track`).** Before any change, `resolve_push_destination` checks every push URL of `origin`. A plain github.com URL matching the configured repo is verified; any other URL is "unverified" and needs approval; several different URLs, or a failed read, refuse. `outgoing_commits` lists what a push would publish, measured against the remote's real tip; if that cannot be read, the command refuses. When the destination is unverified, or other unpushed commits would go out too, the command prints `needs_confirm` with the destination and the commit subjects (first 10). The token is bound to destination, command, track, branch and the exact commit list, so approving one thing never covers another.
+- **Push own commit.** After approval the command commits, then `push_commit` pushes only that commit, and only if the branch tip is still the approved tip plus exactly one commit; otherwise nothing is pushed and the commit stays local.
+- **`plan-branch push`.** Publishes the whole plan branch by design. It verifies the destination the same way, asks for a token on an unverified or public destination, and `--dry-run` previews the commits.
+- **Archive moves** (`archive-track`, `plan-archive`, `close`) refuse any path that passes through a symlink or leaves its root, and never overwrite an existing file.
+
+---
+
+---
+
 ## `brief` — multi-track snapshot
 
-Read-only. Walks every track, hits GitHub for state, and prints a sorted snapshot. Output is the deliverable — the LLM relays it verbatim into chat.
+Read-only. Walks every active track, reads GitHub state once per repo, and prints a sorted snapshot. Output is the deliverable — the LLM relays it verbatim into chat. With no `--repo`, `brief` scopes itself to the repo of the current directory (`--repo=all` forces everything).
 
 ```mermaid
 sequenceDiagram
@@ -29,12 +72,15 @@ sequenceDiagram
     User->>LLM: /work-plan brief
     LLM->>CLI: Bash(python3 ... brief)
     CLI->>FS: load_config() → notes_root, repos
-    CLI->>FS: discover_tracks() — walk *.md, parse frontmatter
-    loop per active track
-        CLI->>gh: gh issue view (parallel-ish, one per issue)
+    CLI->>FS: discover_tracks() — both tiers, parse frontmatter
+    loop per repo
+        CLI->>gh: fetch_issues(all issue numbers of that repo's tracks)<br/>(batched GraphQL, 100 per query)
         gh-->>CLI: issue state, labels, milestone
+        CLI->>gh: recent issues for new-issue hints
+    end
+    loop per active track
         opt local clone configured
-            CLI->>git: branch / uncommitted / ahead-of-upstream
+            CLI->>git: branch / uncommitted / ahead (one read per repo+branch)
             git-->>CLI: state
         end
         CLI->>CLI: detect_drift(body, github_issues)
@@ -45,7 +91,7 @@ sequenceDiagram
     LLM-->>User: relay verbatim in fenced code block
 ```
 
-**Why `gh` per issue, not per repo**: tracks reference specific issue numbers; fetching only those is cheaper than `gh issue list` and avoids label-filter drift.
+**Why numbers, not `gh issue list`**: tracks reference specific issue numbers; fetching only those (100 per GraphQL query) is cheaper than listing a whole repo and avoids label-filter drift. Tracks that share a repo share one fetch, and tracks that share a branch share one set of git reads (`lib/git_snapshot.py`).
 
 ---
 
@@ -140,9 +186,9 @@ The cwd-fallthrough is what makes `orient` viable for non-track work — drop in
 
 ---
 
-## Two-step AI subcommands (`group` / `suggest-priorities`)
+## Two-step AI subcommands (`group` / `suggest-priorities` / `auto-triage`)
 
-Both run as **CLI → LLM → CLI** with a `/tmp/` JSON file as the handoff format. The CLI never makes an LLM call directly.
+All run as **CLI → LLM → CLI** with a JSON file in a per-user cache directory (`~/.claude/work-plan/cache/`, mode `0700`) as the handoff format. The CLI never makes an LLM call directly.
 
 ```mermaid
 sequenceDiagram
@@ -150,13 +196,13 @@ sequenceDiagram
     participant LLM as Claude Code
     participant CLI as work_plan.py
     participant gh
-    participant Tmp as /tmp/work_plan_*.answers.json
+    participant Tmp as ~/.claude/work-plan/cache/*.answers.json
 
     User->>LLM: /work-plan group --milestone=v1.0.0
     LLM->>CLI: Bash(... group --milestone=v1.0.0)
     CLI->>gh: gh issue list (matching milestone/label/repo)
     gh-->>CLI: issues (number + title only)
-    CLI-->>LLM: prompt block: "cluster these issues into thematic tracks; write JSON to /tmp/work_plan_groups.answers.json"
+    CLI-->>LLM: prompt block: "cluster these issues into thematic tracks; write JSON to the cache dir (groups.answers.json)"
 
     Note over LLM: Read titles, decide clusters,<br/>generate slug + member-issue-list per cluster
     LLM->>Tmp: Write tool → JSON
@@ -172,7 +218,22 @@ sequenceDiagram
 
 Identical structure for `suggest-priorities`, except the JSON contains `{issue_num: "P0|P1|P2|P3"}` and `--apply` runs `gh issue edit --add-label priority/PN`.
 
+`auto-triage` assigns untracked open issues to existing tracks. The scan stamps a `batch_id` into the batch file; the agent writes answers with a verdict per issue (suggest or abstain), a track, a runner-up, a confidence and a rationale. `--apply` slots the accepted ones. `--heuristic` produces the same answer shape with no LLM at all (milestone match, track-label match, title keywords; stamped `source: "heuristic"`). The VS Code viewer reads the answers file into a **Suggested** bucket (clear, confident) and a **Needs review** bucket, and ignores a file whose `batch_id` does not match the current scan.
+
+**Collision guard.** When the viewer accepts a suggestion it passes `--expect=<fingerprint>`, a hash of the target track's current issue list (`issues_fingerprint`; the viewer's `fingerprint.ts` must match the CLI byte for byte). The CLI re-reads the track file just before writing; if the list changed since the fingerprint was taken, it aborts with a stale marker and the viewer re-offers on fresh data. Only the issue list is replaced, so concurrent edits to the body or other frontmatter survive.
+
 **Privacy note**: only issue **titles** are sent to the model. Issue bodies, code, and PR contents are not.
+
+---
+
+## Viewer: critical path and graph
+
+Both are derived in the viewer from the export; the CLI adds no extra data for them.
+
+- **Inputs:** each issue's `blocked_by` links (from GitHub issue dependencies, fetched with the issue) and each track's `depends_on` list.
+- **Rank:** the number of steps in the longest chain of open hard blockers behind an issue. Rank 0 is startable; one step behind is "waiting"; two or more steps, or a loop, is "blocked". An issue already in progress is counted on its own, so startable + in progress + waiting + blocked equals open.
+- **Outputs:** the Mermaid dependency graph in the detail panel, per-track and per-milestone roll-ups, and a copyable trace of one issue's flow (as paths, a task list or an order). Pure functions with no clock or randomness, so the same export always draws the same graph.
+- **Next-up ranking** is separate and lives in the CLI: per-track presets (`flow`, `priority-driven`, `backlog`, or a custom list) order open, unblocked issues; `set-next-up` writes the preset and `next_up_auto: true` makes `brief` compute the queue live.
 
 ---
 
@@ -215,4 +276,4 @@ sequenceDiagram
 
 **Source-vs-runtime gap (script path):** editing files in the repo does not affect an installed copy — re-run `./install.sh`. Direct CLI invocation (`python3 skills/work-plan/work_plan.py …`) bypasses the gap and is the recommended dev-loop shortcut. (Plugin installs update via `/plugin update` when the marketplace tag advances.)
 
-> The two-tier `.work-plan/` shared-notes model and `work-plan export --json` (for the VS Code viewer, #87) are **specced but not yet built** — they are not reflected in the run-time flows above.
+> Storage tiers (private `notes_root` and the shared `.work-plan/` tier on a plan branch) are described in [overview.md](overview.md#where-tracks-live-two-tiers) and [../architecture.md](../architecture.md#track-model).

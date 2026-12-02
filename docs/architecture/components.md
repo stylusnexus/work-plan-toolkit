@@ -1,8 +1,14 @@
 # Component Reference
 
 > Companion to: [overview.md](overview.md) · [data-flow.md](data-flow.md)
+>
+> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`.
 
-Per-module breakdown of `skills/work-plan/`. The full canonical user-facing description of each subcommand lives in `work_plan.py` (`DESCRIPTIONS` list) and `SKILL.md` — this doc covers internal structure only.
+Module-level breakdown of `skills/work-plan/` (the CLI) and `vscode/` (the viewer). The full canonical user-facing description of each subcommand lives in `work_plan.py` (`DESCRIPTIONS` list), the README subcommand table, and `SKILL.md` — this doc covers internal structure only.
+
+![CLI component map: dispatcher, three groups of command modules, four groups of lib helpers, and the gh, git and yq tools they shell out to.](diagrams/components-cli.svg)
+
+*Text version:* `work_plan.py` routes a subcommand name to a module in `commands/`. Command modules are thin and call shared helpers in `lib/` (fetch and budget, tracks and storage, write safety, plans and triage). The helpers reach the outside world only through `gh`, `git` and `yq`.
 
 ## Top-level layout
 
@@ -13,12 +19,18 @@ work-plan-toolkit/
 ├── bin/work-plan(.cmd)          # self-locating CLI launcher (PATH entry under a plugin)
 ├── commands/                    # plugin command suite (brief/handoff/orient/hygiene/status/run)
 ├── installer/work-plan.md       # standalone dispatcher (install.sh copies this; plugin-excluded)
+├── shims/                       # Cursor / Copilot instruction files
 ├── skills/work-plan/
 │   ├── work_plan.py             # Dispatcher. SUBCOMMANDS dict + DESCRIPTIONS help text.
 │   ├── SKILL.md                 # LLM-facing usage rules (verbatim relay, next_up flow, ...).
-│   ├── commands/                # 16 subcommand modules. Each exports `run(args) -> int`.
-│   └── lib/                     # 20 shared helpers. Pure stdlib, importable from any command.
-└── skills/repo-activity-summary/SKILL.md
+│   ├── commands/                # ~50 subcommand modules. Each exports `run(args) -> int`.
+│   ├── lib/                     # ~35 shared helpers. Pure stdlib, importable from any command.
+│   └── tests/                   # stdlib unittest, offline
+├── skills/repo-activity-summary/SKILL.md
+├── vscode/                      # VS Code viewer (TypeScript, own npm project)
+├── scripts/                     # check_site.py, lint_py39_unions.py
+├── site/                        # static GitHub Pages site
+└── .github/workflows/           # test, vscode, vscode-publish, npm-publish, version-bump, pages, site-check, lockfile-integrity
 ```
 
 **Two `commands/` dirs, distinct roles:** the repo-root `commands/` holds the **plugin** command
@@ -30,7 +42,7 @@ suite (namespaced `/work-plan:brief` …, thin wrappers over the `bin/work-plan`
 
 The entry point. Three responsibilities:
 
-1. Map subcommand name → module path (`SUBCOMMANDS` dict). Supports both `brief` and `--brief` forms; flag-style aliases exist for the four essentials (`--brief`, `--handoff`, `--orient`, `--hygiene`).
+1. Map subcommand name → module path (`SUBCOMMANDS` dict). Supports both `brief` and `--brief` forms; flag-style aliases exist for the four essentials (`--brief`, `--handoff`, `--orient`, `--hygiene`), plus `--reconcile` and `--plan-status`.
 2. Print rich help (`--help` / `-h` / no args) using the hand-maintained `DESCRIPTIONS` list — this is the user-facing reference, not auto-generated.
 3. Dynamic-import the chosen module and call `module.run(argv[2:])`.
 
@@ -38,54 +50,90 @@ The entry point. Three responsibilities:
 
 ## `commands/` — subcommand modules
 
-Each module is thin orchestration over `lib/`. Sizes are an honest signal of complexity:
+Each module is thin orchestration over `lib/`. Grouped by job:
 
-| Module | LOC | Role |
-|---|---:|---|
-| `handoff.py` | 595 | The most complex command. Derives recent commits attributable to a track (two attribution paths: explicit branches, or scan-and-filter by `#NNNN` mentions), uncommitted files (only if current branch belongs to this track), GitHub-closed-since-last-handoff, and a "fresh-session prompt" copy block. Also has an `--interactive` legacy mode and `--set-next` for Claude-driven `next_up` persistence. |
-| `where_was_i.py` | 302 | `orient`. Track-mode: ~15-line paste block (priority, last session, next pick, git state). No-arg cwd-mode: branch + recent commits + modified files for non-track work. `--pick` forces an interactive picker. |
-| `group.py` | 223 | Two-step AI clustering: step 1 fetches GitHub issues + writes a clustering prompt; step 2 (`--apply`) reads `/tmp/work_plan_groups.answers.json` written by the surrounding LLM and creates `<repo>/<slug>.md` track files. |
-| `brief.py` | 199 | Multi-track snapshot. Walks tracks, fetches GitHub state per track, applies time-aware framing (`lib/render.py`), prints sorted by priority. Output is the deliverable — verbatim relay required. |
-| `suggest_priorities.py` | 124 | Two-step AI label backfill: step 1 fetches unlabeled issues + prompts for `priority/PN` labels; step 2 (`--apply`) calls `gh issue edit --add-label`. Mirrors the structure of `group.py`. |
-| `canonicalize.py` | 123 | Inserts a `<!-- canonical-issue-table -->` marker + table at the top of a track's body, so subsequent `refresh-md` calls target only that table and leave narrative tables alone. |
-| `duplicates.py` | 111 | stdlib `difflib` similarity scan over open issue titles. Prints `gh issue close` consolidation commands. |
-| `refresh_md.py` | 110 | Sync canonical body status table with current GitHub state. `--all` sweeps every active track. |
-| `reconcile.py` | 98 | Sync track frontmatter with `track/<slug>` GitHub labels (label-as-source-of-truth direction). |
-| `init_repo.py` | 90 | Bootstrap: create `<notes_root>/<key>/archive/{shipped,abandoned}/` + add a repo block to `~/.claude/work-plan/config.yml` via `yq -i`. JSON-encodes inputs to prevent YAML injection. |
-| `plan_status.py` | ~210 | Doc/plan **liveness**: correlate each plan's declared file-manifest (`Create:`/`Modify:`/`Test:` paths) against git + filesystem to verdict it shipped / partial / dead / orphaned — rather than trusting checkboxes. `--stamp` writes the verdict into the doc; `--llm` is a two-step AI verdict for prose docs; `--archive`/`--issues` act behind gates. Read-only by default. Backed by the `manifest`/`verdict`/`doc_discovery`/`status_header`/`llm_evidence`/`reconcile_actions` lib modules. |
-| `slot.py` | 81 | Add an issue number to a track's `github.issues` list. Dedupes. |
-| `init.py` | 66 | Add YAML frontmatter to a brand-new track `.md` file. |
-| `close.py` | 56 | Mark a track shipped/parked/abandoned. Moves to `archive/<state>/` for shipped/abandoned. |
-| `hygiene.py` | 51 | Wrapper: invokes `refresh_md.py --all` + `reconcile.py --all` + `duplicates.py` in sequence. |
-| `list_cmd.py` | 39 | List active tracks. `--all` includes parked/archived. |
+### Read and relay (output is the deliverable)
+
+| Module | Role |
+|---|---|
+| `brief.py` | Multi-track snapshot. Reads GitHub **once per repo** (not once per track) and git once per distinct repo/branch (`lib/git_snapshot.py`), then partitions the data back into tracks. Auto-scopes to the repo of the current directory (`lib/cwd_repo.py`) unless `--repo=all`. Time-aware framing from `lib/render.py`. Verbatim relay. |
+| `handoff.py` | The most complex command. Derives recent commits attributable to a track (explicit branches, or scan-and-filter by `#NNNN` mentions), uncommitted files (only if the current branch belongs to this track), GitHub-closed-since-last-handoff, and a "fresh-session prompt" copy block. Appends the session log, updates the body table, and supports `--set-next` / `--auto-next` for `next_up`. |
+| `where_was_i.py` (`orient`) | Track mode: ~15-line paste block. No-arg mode: branch + recent commits + modified files for the current directory. `--pick` forces the picker. |
+| `hygiene.py` | Weekly wrapper: `refresh-md`, `reconcile`, `dedupe-tiers` (report-only), `milestone-drift` (report-only) and `duplicates`. |
+| `export.py` | `export --json`: the viewer's read surface (schema 1). Fetches issues with the budget protections described in [data-flow.md](data-flow.md), and adds plan badges, hot-branch data, tier duplicates, `github_fetch_errors` and `github_rate_limit`. Read-only. |
+| `list_cmd.py`, `list_open_issues.py`, `coverage.py`, `which_repo.py`, `auth_status.py`, `doctor.py` | Read-only listings and probes: tracks, open issues for the Slot pick-list, untracked-issue coverage, cwd-to-repo resolution, `gh` sign-in state (with a trust flag so a network blip is not read as a sign-out), and config-drift diagnostics (`--fix` for two safe cases). |
+| `duplicates.py`, `milestone_drift.py` | Title-similarity scan; audit of a track's `next_up` queue against live GitHub. |
+
+### Track and issue writes
+
+| Module | Role |
+|---|---|
+| `slot.py`, `batch_slot.py`, `move.py`, `demote_to_reference.py` | Change which issues a track owns (`github.issues`) or only references (`github.references`). Guarded by `lib/membership_guard.py` (re-read before write, optional `--expect` fingerprint). |
+| `new_track.py`, `rename_track.py`, `init.py`, `init_repo.py`, `remove_repo.py`, `set_notes_root.py` | Create and rename tracks; register, update or remove repos in config. |
+| `set_field.py`, `set_next_up.py`, `mark_cleanup.py` | Guarded frontmatter edits. `set-next-up` writes the per-track ranking preset (`next_up_order`) or `next_up_auto`, never the `next_up` list itself. |
+| `close.py`, `archive_track.py`, `unarchive_track.py`, `delete_track.py` | Retire, set aside (reversible), restore, or delete a track. Archive moves go through `lib/archive.py`. Deleting never touches GitHub. |
+| `refresh_md.py`, `reconcile.py`, `canonicalize.py`, `lift_rationale.py`, `dedupe_tiers.py` | Keep the body table, issue membership and tiers in step with GitHub and each other. |
+| `push_track.py`, `unshare_track.py`, `plan_branch.py` | Move tracks between tiers and publish the plan branch, behind the push approval gates. |
+| `notes_vcs.py` | Opt-in local history and undo for the private tier (`init`, `enable`, `disable`, `status`, `undo`). |
+| `close_issue.py`, `in_progress.py` | The two commands that change GitHub issues directly (close an issue; add or clear the `work-plan:in-progress` label). Also `suggest-priorities --apply` writes priority labels. |
+
+### Plans and AI two-step
+
+| Module | Role |
+|---|---|
+| `plan_status.py` | Doc/plan **liveness**: correlate each plan's declared file manifest (`Create:`/`Modify:`/`Test:` paths) against git and the filesystem to give a verdict — shipped / partial / dead / manifest-less / foreign. Read-only by default; `--stamp`, `--llm`, `--archive` and `--issues` act behind gates. |
+| `plan_confirm.py`, `plan_ack.py`, `plan_baseline.py` | Frontmatter-only writes into a plan doc: a human verdict override, a durable acknowledgment, a drift baseline. |
+| `plan_archive.py`, `plan_unarchive.py` | Move one shipped plan into or out of `archive/shipped/`. |
+| `group.py`, `suggest_priorities.py`, `auto_triage.py` | Two-step AI subcommands (CLI prints a prompt, the agent writes JSON to the cache dir, `--apply` reads it). `auto-triage --heuristic` produces the same answer shape offline with no LLM (`lib/heuristic_triage.py`). |
 
 ## `lib/` — shared helpers
 
-| Module | LOC | Purpose | Used by |
-|---|---:|---|---|
-| `tracks.py` | 98 | `discover_tracks(cfg)` walks `notes_root/` and builds `Track` dataclasses. `find_track_by_name` is the canonical resolver — every command that takes a track arg uses it. | every command that operates on tracks |
-| `frontmatter.py` | 48 | `parse_file` / `write_file` for YAML-frontmattered markdown. Preserves body exactly. Shells out to `yq` for YAML I/O (keeps stdlib-only invariant). | every command that edits tracks |
-| `config.py` | 59 | Loads `~/.claude/work-plan/config.yml`. Normalizes legacy string-shape repo entries to dict shape. Exposes `resolve_github_for_folder`, `resolve_local_path_for_folder`. | all commands |
-| `github_state.py` | 63 | `fetch_issues(repo, nums)` — wraps `gh issue view --json`. Defines `PRIORITY_LABELS` and `state_to_status_label`. | brief, handoff, orient, refresh-md, reconcile, suggest-priorities, group |
-| `git_state.py` | 130 | `current_branch`, `has_uncommitted`, `commits_ahead`, `last_commit_date`, `branch_exists`, plus time helpers (`gap_seconds_to_label`, `parse_iso_timestamp`). Always runs git with `-C <path>` — never depends on cwd. | handoff, orient, brief, close |
-| `status_table.py` | 122 | Find + edit the canonical markdown status table in a track body. Distinguishes "first table with issue refs" from "first table that happens to have a Status column". `find_canonical_status_tables` honors the `<!-- canonical-issue-table -->` marker placed by `canonicalize`. | handoff, refresh-md, drift |
-| `session_log.py` | 39 | `append_session_log` writes `### Session — <ts>` blocks under the `## Session log` header. | handoff |
-| `closure.py` | 72 | `is_closure_ready(signals)` — 5-signal gate (all issues closed, all branches done, `next_up` empty, cold 14d, no recent related issues). | close, brief |
-| `drift.py` | 32 | `detect_drift(body, github_issues)` — compare body status icons (✅/🔲) with GitHub state. | brief, refresh-md |
-| `new_issues.py` | 45 | Match recent GitHub issues to existing tracks by `track/<slug>` label or title-word fuzzy match. | brief, handoff |
-| `render.py` | 74 | Output composers: `time_aware_framing`, `render_track_row`. Keeps presentation logic out of command modules. | brief |
-| `prompts.py` | 68 | `prompt_input`, `prompt_lines`, `prompt_yes_no`, `parse_flags`. **Use these — don't reinvent.** | every interactive command |
-| `next_up.py` | ~50 | `suggest_next_up` — priority-then-recency ordering of open non-blocker issues for `handoff --auto-next`. | handoff |
-| `manifest.py` | 164 | Parse a plan's declared `Create:`/`Modify:`/`Test:` file paths; score each against git + filesystem. The mechanical spine of `plan-status`. | plan-status |
-| `verdict.py` | 51 | Pure verdict logic (shipped / partial / dead / orphaned) from manifest satisfaction + checkbox/age signals. No I/O. | plan-status |
-| `doc_discovery.py` | 41 | Find plan/spec docs per configured globs; classify manifest-bearing vs prose. | plan-status |
-| `status_header.py` | 60 | Idempotent BEGIN/END verdict-header stamping into a doc (`--stamp`). | plan-status |
-| `llm_evidence.py` | 45 | Build the two-step LLM prompt + read back the verdict JSON for prose/ambiguous docs (`--llm`). | plan-status |
-| `reconcile_actions.py` | 34 | Gated archive/issue actions for dead/partial plans (`--archive`/`--issues`). | plan-status |
+| Group | Modules | Purpose |
+|---|---|---|
+| Config and tracks | `config.py`, `tracks.py`, `frontmatter.py`, `track_labels.py`, `cwd_repo.py` | Load config (via `yq`); discover tracks across both tiers and resolve one by name (`find_track_by_name`, with `track@repo` for clashes); read and write frontmatter, preserving the body; map the current directory to a repo. `tracks.is_contained_track_file` rejects symlinked files and symlinked folders. |
+| GitHub reads | `github_state.py`, `rate_limit.py`, `new_issues.py` | `gh` wrappers. `fetch_repo_issues_graphql` (100 per query), `fetch_export_issues` (capped fallback, `unavailable_repos`), a shared 4-slot semaphore and 30 s timeout, rate-limit detection, repo visibility. `rate_limit.read_graphql_budget` reads the free REST budget; `LOW_BUDGET_THRESHOLD = 250`. |
+| Git reads | `git_state.py`, `git_snapshot.py` | Branch, commits-ahead, uncommitted files, hot-branch issue numbers. Always `git -C <path>`, list-form argv. `GitSnapshots` remembers each answer for one command run. |
+| Body and tables | `status_table.py`, `session_log.py`, `drift.py`, `closure.py`, `render.py`, `prompts.py` | Find and edit the canonical issue table (`<!-- canonical-issue-table -->`), append session logs, detect drift between body icons and GitHub, gate closing, compose output, shared flag parsing (`parse_flags`). |
+| Next-up and triage | `next_up.py`, `blockers.py`, `heuristic_triage.py`, `membership_guard.py`, `in_progress.py` | Ranking presets (`flow`, `priority-driven`, `backlog`, or a custom criterion list), blocker normalization, offline suggestions for untracked issues, the compare-and-swap guard for membership edits, the in-progress signal. |
+| Write safety and storage | `write_guard.py`, `archive.py`, `plan_worktree.py`, `notes_vcs.py`, `notes_readme.py` | Confirm tokens and the push approval gate; the collision- and symlink-checked archive move; plan-branch worktree, destination resolution and outgoing-commit listing; opt-in local history for the private tier. |
+| Plan liveness | `manifest.py`, `verdict.py`, `doc_discovery.py`, `status_header.py`, `llm_evidence.py`, `reconcile_actions.py`, `plan_fm.py` | The mechanical spine of `plan-status`; `plan_fm.py` is the single frontmatter-only write path for plan docs. |
+| Export and diagnostics | `export_model.py`, `preflight.py`, `scratch.py` | Build the schema-1 export (`github_fetch_errors`, `github_rate_limit`); preflight checks behind `doctor`; the per-user `0700` cache dir (`~/.claude/work-plan/cache/`) for the two-step AI files. |
 
-`status_table.py` also gained `render_issue_row` / `append_rows` / `sync_missing_rows` (issue #77/#79):
-refresh-md and handoff now **append** rows for frontmatter issues missing from the canonical table
-(in frontmatter order), not just update existing cells.
+### Write safety in code
+
+- `write_guard.needs_confirm(repo, cfg)` — True for PUBLIC and for unknown visibility (fail closed); `assume_private_when_unknown: true` only relaxes the unknown case. `make_token` / `valid_token` give the deterministic confirm token.
+- `plan_worktree.resolve_push_destination` — verifies every push URL of `origin`; returns a verified slug, an unverified (credential-redacted) URL, or a refusal.
+- `plan_worktree.outgoing_commits` — what a push would publish, measured against the remote's real tip; returns `None` when it cannot tell, so callers fail closed.
+- `write_guard.push_approval_gate` — returns the `needs_confirm` JSON unless `--confirm` equals the token for exactly this destination, command, track, branch and commit list.
+- `plan_worktree.push_commit` — pushes only the command's own commit, and only if the branch tip is still the one that was approved.
+- `archive.check_move` / `archive.is_contained` — refuse a move whose source or destination passes through a symlink or leaves the root; never overwrite.
+
+`status_table.py` also has `render_issue_row` / `append_rows` / `sync_missing_rows`: `refresh-md` and `handoff` **append** rows for frontmatter issues missing from the canonical table, not just update existing cells.
+
+## VS Code viewer (`vscode/src/`)
+
+![Viewer component map: extension.ts wires the tracks tree, plans tree and detail panel; refresh guards, write path and a message guard sit under them; cli.ts spawns the CLI.](diagrams/components-viewer.svg)
+
+*Text version:* `extension.ts` activates the extension and wires everything. The tracks tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
+
+| Area | Files | What they do |
+|---|---|---|
+| Wiring | `extension.ts` | Activation, commands, the auto-refresh timer, the track-folder watcher, window-focus catch-up. |
+| CLI bridge | `cli.ts`, `doctor.ts`, `autofocus.ts` | Spawn the CLI and parse JSON; check `MIN_CLI_VERSION`; show config-drift status and the Run Diagnostics report; auto-focus the repo that matches the workspace folder (`which-repo`). |
+| Tracks tree | `tree.ts`, `treeModel.ts`, `recency.ts`, `model.ts` | The tree provider and its pure model (repos → tracks → issues, lenses, sort, state filter); stale-track flag (default 14 days, `workPlan.trackStaleDays`); typed export model. `tree.ts` also holds the last good export. |
+| Refresh control | `refreshGate.ts`, `singleFlight.ts`, `rateLimit.ts`, `authCache.ts` | See below. `authCache.ts` persists the last good tree (at most once a minute, dropped after 7 days) so a reload during a network blip does not show a false sign-in banner. |
+| Plans tree | `plansTree.ts`, `planModel.ts`, `planSync.ts` | Verdict buckets for plan/spec docs, the icon legend, "Sync Shared Plan" (fast-forward the plan worktree). |
+| Writes | `write.ts`, `fingerprint.ts`, `pathSafety.ts`, `issuePick.ts` | Map actions to CLI verbs; run the `needs_confirm` → modal → re-run flow; compute the same issue-list fingerprint as the CLI for `--expect`; open plan files only when the path is a real file inside the repo (no symlinks, no escape); build issue pick-lists. |
+| Suggestions | `suggestions.ts` | Read the answers file from `auto-triage`, split into "Suggested" (one-click accept) and "Needs review", and accept with the fingerprint guard. |
+| Detail panel | `webview/panel.ts`, `html.ts`, `detail.ts`, `lenses.ts`, `search*.ts`, `tableController.ts`, `tableView.ts`, `stateFilter.ts` | Track detail with milestone-banded tables (sort, filter, row limit, saved choices), lenses (repo, milestone, status, blocked, stale), keyword search. |
+| Graph | `webview/graph.ts`, `criticalPath.ts`, `criticalPathRender.ts`, `rollup.ts`, `flowCopy.ts` | Mermaid dependency graph; the critical-path engine (rank = steps in the longest chain of open hard blockers, from issue `blocked_by` links and track `depends_on`); per-track and per-milestone roll-ups (startable, in progress, waiting, blocked); copy a traced flow as paths, tasks or order. |
+| Message guard | `webview/messages.ts` | `isWebviewMessage` validates every message from the webview; a handler with no matching guard case is silently dropped. |
+
+### How the viewer limits GitHub traffic
+
+- `BackgroundRefreshGate` (`refreshGate.ts`) decides for timer, file-watcher and focus catch-up refreshes: run, defer (10 s minimum gap after the last export), drop (a watcher event within 3 s of the extension's own write is that write's echo), skip while the window or view is hidden (one catch-up refresh when it returns), or skip while GitHub is rate-limited. Manual and post-write refreshes never ask the gate.
+- `SingleFlight` (`singleFlight.ts`) coalesces overlapping refreshes: a manual or write refresh that arrives mid-flight queues exactly one trailing run, while background ticks (`runIfIdle`) are simply dropped.
+- `rateLimit.ts` reads `github_rate_limit` from the export. When `skipped` is true or `remaining` is under 250 and the reset time is still ahead, background refreshes pause until that time (status note: "GitHub rate limit low — issue data paused until HH:MM"); a timer fires one catch-up refresh just after the reset. `keepLastGoodIssues` fills a skipped export's tracks and untracked lists from the last good export so the tree does not blank.
 
 ## Command → lib dependency cheat-sheet
 
@@ -144,15 +192,9 @@ flowchart LR
 
 ## Tests
 
-Mirror of `commands/` and `lib/` under `skills/work-plan/tests/` — **~250 cases across ~42 files**. All `gh` / `git` subprocess calls are mocked via `unittest.mock`. The suite is offline, finishes in a couple of seconds, and uses pure stdlib `unittest` (no `pytest`). A separate repo-root `tests/test_bin_wrapper.py` exercises the `bin/work-plan` launcher (Linux/macOS in CI).
-
-Notable test files:
-
-- `test_handoff_set_next.py` — covers the `--set-next` flag round-trip (the LLM's persistence path for `next_up`).
-- `test_status_table.py` — table parsing edge cases including narrative-vs-canonical distinction.
-- `test_drift.py` — drift detection across emoji / text status formats.
-- `test_smoke.py` — module imports and dispatcher returns `2` on no-args.
-- `tests/fixtures/` — sample track markdown files used by table-parsing tests.
+- **CLI:** mirror of `commands/` and `lib/` under `skills/work-plan/tests/` — about 1,800 test functions across about 120 files, pure stdlib `unittest`, offline (every `gh` / `git` subprocess is mocked). Launcher and installer tests live in the repo-root `tests/`. CI runs Python 3.9–3.12 on Linux plus 3.12 on macOS and Windows plus a Python 3.9 union-syntax check (`scripts/lint_py39_unions.py`).
+- **Viewer:** `vscode/src/**/*.test.ts` run with `node --test`; CI (`vscode.yml`) also runs typecheck, the esbuild bundle and `vsce package`. Pure modules (gate, single-flight, rate limit, critical path, message guard, tables) are tested without a VS Code host.
+- Notable files: `test_handoff_set_next.py` (the `--set-next` round-trip), `test_status_table.py` (narrative vs canonical tables), `test_drift.py`, `test_smoke.py` (module imports; dispatcher returns `2` on no args), `refreshGate.test.ts`, `singleFlight.test.ts`, `rateLimit.test.ts`.
 
 ## Plugin packaging
 
@@ -163,7 +205,7 @@ The toolkit is also distributed as plugins (one repo, two manifests) — the hum
 - **`commands/*.md`** (repo root) — the namespaced command suite (`/work-plan:brief` …); each is a thin wrapper calling the launcher with unquoted `$ARGUMENTS`. The standalone dispatcher is kept **out** of this dir (in `installer/work-plan.md`) to avoid a `work-plan` command/skill name collision; `install.sh` copies only that one.
 - **Marketplace:** the separate `stylusnexus/agent-plugins` repo carries a per-host index — `.claude-plugin/marketplace.json` (Claude; `source: github`) and `.agents/plugins/marketplace.json` (Codex; `source: url` + `policy` + `category`, because Codex can't parse Claude's source form). Both pin a release tag.
 - **Config seeding** moved into the CLI (`lib/config.py::ensure_config`, called by `load_config`) so plugin installs — which run no install hook — still get a config on first run, at one home `~/.claude/work-plan/`.
-- **Planned:** `work-plan export --json` (spec #2) — the stable read surface for the VS Code viewer (#87).
+- **VS Code extension:** shipped separately (Marketplace and Open VSX) from `vscode/`; it needs a CLI at or above its `MIN_CLI_VERSION`.
 
 ## Companion skill: `skills/repo-activity-summary/`
 
