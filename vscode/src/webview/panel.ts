@@ -123,6 +123,8 @@ export class WorkPlanPanel {
   private _themeSub: vscode.Disposable | undefined;
   /** Content key of the graph document currently shown; null after an empty state (#423). */
   private _htmlKey: string | null = null;
+  /** Render generation of the document currently shown; bumped on every HTML write. */
+  private _generation = 0;
 
   /** Canonical identity of the selected track, or null before a valid render. */
   get currentTrackKey(): TrackKey | null {
@@ -219,28 +221,64 @@ export class WorkPlanPanel {
    */
   render(exp: Export, selection: TrackKey | string, rawExp?: Export): void {
     const track = resolveTrack(exp.tracks, selection);
-    this._currentExport = exp;
-    this._rawExport = rawExp ?? exp;
+    const raw = rawExp ?? exp;
 
     if (!track) {
+      this._currentExport = exp;
+      this._rawExport = raw;
       this._currentTrackKey = null;
       this._htmlKey = null;
       const parts = parseTrackKey(selection);
       const label = parts?.[1] ?? selection;
       // Track not found (or a legacy name is ambiguous) — show an empty state
       // rather than selecting an arbitrary same-named track from another repo.
+      this._generation += 1;
       this._panel.webview.html = this._buildEmptyHtml(
         `Track "${label}" not found uniquely in export.`,
       );
       return;
     }
 
+    // Build the whole next view before touching the host snapshot. If any step
+    // throws, the old document stays on screen, so the old snapshot and view
+    // state stay with it; actions from that document still match the host.
+    const saved = {
+      mode: this._mode, filter: this._critFilter,
+      repo: this._critRepo, autoFitSuppressed: this._autoFitSuppressed,
+    };
+    let next: { key: string; html: string } | null;
+    let selectedTrackKey: TrackKey;
+    try {
+      ({ next, selectedTrackKey } = this._buildView(exp, raw, track));
+    } catch (err) {
+      this._mode = saved.mode;
+      this._critFilter = saved.filter;
+      this._critRepo = saved.repo;
+      this._autoFitSuppressed = saved.autoFitSuppressed;
+      throw err;
+    }
+
+    this._currentExport = exp;
+    this._rawExport = raw;
+    this._currentTrackKey = selectedTrackKey;
+    if (!next) return;
+
+    this._generation += 1;
+    this._htmlKey = next.key;
+    this._panel.webview.html = next.html;
+  }
+
+  /** Builds the document for `track` without changing the host snapshot. */
+  private _buildView(
+    exp: Export,
+    raw: Export,
+    track: Track,
+  ): { next: { key: string; html: string } | null; selectedTrackKey: TrackKey } {
     const selectedTrackKey = trackKey(track);
     // A new track resets "full" to "focus" and clears filters from another repo.
     if (selectedTrackKey !== this._currentTrackKey) {
       this._apply({ type: "selectTrack", repo: track.repo });
     }
-    this._currentTrackKey = selectedTrackKey;
 
     const webview = this._panel.webview;
     const mermaidUri = webview
@@ -252,7 +290,7 @@ export class WorkPlanPanel {
     let critical: CriticalViewOptions | undefined;
     let graphNote: string | null = null;
     if (this._mode === "critical") {
-      const built = this._buildCritical(this._rawExport, exp, selectedTrackKey, track.repo, isDark);
+      const built = this._buildCritical(raw, exp, selectedTrackKey, track.repo, isDark);
       graphDef = built.graphDef;
       critical = built.critical;
     } else {
@@ -288,11 +326,9 @@ export class WorkPlanPanel {
       graphNote,
       isDark,
       hasTrackFile: !!track.path,
+      generation: this._generation + 1,
     });
-    if (!next) return;
-
-    this._htmlKey = next.key;
-    webview.html = next.html;
+    return { next, selectedTrackKey };
   }
 
   /**
@@ -423,6 +459,13 @@ export class WorkPlanPanel {
 
   private _handleMessage(raw: unknown): void {
     if (!isWebviewMessage(raw)) {
+      return;
+    }
+    // Track actions must come from the document on screen now. A message from
+    // a replaced document refers to issues of a track the host has left.
+    const isAction = raw.type === "toggleInProgress" || raw.type === "closeIssue"
+      || raw.type === "moveIssue" || raw.type === "setNextUp";
+    if (isAction && raw.gen !== this._generation) {
       return;
     }
 

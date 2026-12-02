@@ -138,7 +138,9 @@ export interface CopyTextMessage {
   text: string;
 }
 
-export type WebviewMessage =
+/** Every message carries the render generation of the document that sent it;
+ *  the host drops track actions from a document it has since replaced. */
+export type WebviewMessage = { gen?: number } & (
   | SelectTrackMessage
   | OpenIssueMessage
   | SetGraphModeMessage
@@ -158,7 +160,8 @@ export type WebviewMessage =
   | CloseIssueMessage
   | ToggleInProgressMessage
   | SetNextUpMessage
-  | ExportGraphMessage;
+  | ExportGraphMessage
+);
 
 // ---------------------------------------------------------------------------
 // Type guard for incoming webview messages
@@ -178,6 +181,10 @@ export function isWebviewMessage(raw: unknown): raw is WebviewMessage {
   }
   const msg = raw as Record<string, unknown>;
   if (typeof msg["type"] !== "string") {
+    return false;
+  }
+  if (msg["gen"] !== undefined
+    && !(Number.isSafeInteger(msg["gen"]) && (msg["gen"] as number) >= 0)) {
     return false;
   }
   switch (msg["type"]) {

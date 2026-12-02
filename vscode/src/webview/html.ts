@@ -103,6 +103,12 @@ export interface WebviewHtmlOptions {
    * don't need this flag.
    */
   isDark: boolean;
+  /**
+   * Render generation of this document. The page tags every message with it
+   * so the host can drop actions from a document it has since replaced.
+   * Not part of the change key (see buildHtmlIfChanged).
+   */
+  generation?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -236,7 +242,9 @@ ${afterRun}
 (function () {
   var vscode = typeof acquireVsCodeApi === "function" ? acquireVsCodeApi() : null;
 
+  var GEN = ${Number.isSafeInteger(o.generation) ? o.generation : 0};
   function post(msg) {
+    msg.gen = GEN;
     if (vscode) { vscode.postMessage(msg); }
   }
 
@@ -1472,7 +1480,7 @@ export function buildHtmlIfChanged(
   prevKey: string | null,
   o: WebviewHtmlOptions,
 ): { key: string; html: string } | null {
-  const { nonce: _nonce, ...content } = o;
+  const { nonce: _nonce, generation: _generation, ...content } = o;
   const key = JSON.stringify(content);
   if (key === prevKey) return null;
   return { key, html: buildHtml(o) };
