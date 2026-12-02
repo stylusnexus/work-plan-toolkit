@@ -1102,6 +1102,7 @@ describe("takeLocalCopy (#349)", () => {
     assert.match(c.detail, /git history/);
     assert.match(c.detail, /teammates who already pulled keep their copies/);
     assert.doesNotMatch(c.detail, /PUBLIC/);
+    assert.match(c.detail, /other unpushed commits.*approval/s);
     assert.equal(c.button, "Take Local-Only");
     assert.doesNotMatch(c.toast, /public/);
   });
@@ -1110,6 +1111,7 @@ describe("takeLocalCopy (#349)", () => {
     assert.equal(c.title, "Take 1 shared track of “o/r” local-only?");
     assert.ok(c.detail.startsWith("⚠ “o/r” is PUBLIC. This does not make the plans private."));
     assert.match(c.detail, /already exposed/);
+    assert.match(c.detail, /other unpushed commits.*approval/s);
     assert.equal(c.button, "Take Local-Only Anyway");
     assert.match(c.toast, /treat past content as exposed/);
   });

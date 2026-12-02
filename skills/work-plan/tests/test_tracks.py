@@ -578,3 +578,47 @@ class ScopeHelperTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SymlinkedSharedTrackTest(unittest.TestCase):
+    """#618: shared discovery must not follow links out of the tier."""
+
+    def _cfg(self, clone, notes):
+        return {"notes_root": str(notes),
+                "repos": {"myrepo": {"github": "org/myrepo",
+                                     "local": str(clone)}}}
+
+    def _setup(self, base):
+        clone = _make_git_repo(base / "clone")
+        wp = clone / ".work-plan" / "myrepo"
+        _write_track_md(wp / "regular.md", "regular", "org/myrepo")
+        outside = base / "outside"
+        _write_track_md(outside / "secret.md", "secret", "org/myrepo")
+        notes = base / "notes"
+        notes.mkdir()
+        return clone, wp, outside, notes
+
+    def test_symlinked_file_is_skipped_and_regular_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            clone, wp, outside, notes = self._setup(base)
+            try:
+                (wp / "linked.md").symlink_to(outside / "secret.md")
+            except OSError as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            names = [t.name for t in discover_tracks(self._cfg(clone, notes))]
+            self.assertIn("regular", names)
+            self.assertNotIn("linked", names)
+            self.assertNotIn("secret", names)
+
+    def test_file_under_symlinked_dir_is_skipped(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            clone, wp, outside, notes = self._setup(base)
+            try:
+                (wp / "sub").symlink_to(outside, target_is_directory=True)
+            except OSError as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            names = [t.name for t in discover_tracks(self._cfg(clone, notes))]
+            self.assertIn("regular", names)
+            self.assertNotIn("secret", names)

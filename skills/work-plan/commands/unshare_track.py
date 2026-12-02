@@ -9,7 +9,12 @@ No content is deleted: the plan survives locally in the private tier.
 This hides a plan going forward; it does NOT unpublish it. Earlier versions stay
 in the plan branch's git history and teammates who already pulled keep their
 copies — on a PUBLIC repo, treat sensitive text as already exposed. There is no
-confirm gate here; the VS Code UI asks before calling this.
+confirm gate for the demotion itself; the VS Code UI asks before calling this.
+The exceptions (#616, #619): if the push destination cannot be verified as the
+configured repo, or the push would also publish OTHER unpushed commits already
+on the plan branch, it prints a `needs_confirm` JSON (destination + outgoing
+commit subjects) and pushes only when re-run with the matching
+`--confirm=<token>`.
 
 Usage:
     work_plan.py unshare-track <track | track@repo> [--repo=<key>] [--no-push]
@@ -24,8 +29,9 @@ from lib.tracks import (
 )
 from lib import plan_worktree as pw
 from lib.prompts import parse_flags
+from lib.write_guard import needs_confirm, push_approval_gate
 
-KNOWN = {"--repo", "--no-push", "--all"}
+KNOWN = {"--repo", "--no-push", "--all", "--confirm"}
 
 
 def _demote(track, notes_root: Path) -> tuple:
@@ -55,11 +61,11 @@ def run(args: list) -> int:
     if do_all:
         if not repo_flag or positional:
             print("usage: work_plan.py unshare-track --all --repo=<key> [--no-push] "
-                  "(--all takes no track name or other flags)", file=sys.stderr)
+                  "[--confirm=<token>] (--all takes no track name or other flags)", file=sys.stderr)
             return 2
     elif not positional:
         print("usage: work_plan.py unshare-track <track | track@repo> [--repo=<key>] "
-              "[--no-push]", file=sys.stderr)
+              "[--no-push] [--confirm=<token>]", file=sys.stderr)
         return 2
 
     try:
@@ -110,6 +116,33 @@ def run(args: list) -> int:
     if not branch:
         print(f"repo '{folder}' has no shared plan branch.", file=sys.stderr)
         return 1
+    # Verify where the push would really go before mutating anything (#619).
+    if not no_push:
+        dest, dest_err, odd_url = pw.resolve_push_destination(
+            Path(local).expanduser(), entry.get("github"))
+        if dest is None and not odd_url:
+            print(f"ERROR: {dest_err}", file=sys.stderr)
+            return 1
+        # Record what a push would publish now (#616); the removal commit does
+        # not exist yet, so everything listed is someone else's.
+        state = pw.outgoing_commits(Path(local).expanduser(), branch)
+        if state is None:
+            print(f"ERROR: could not read the unpushed commits on '{branch}' "
+                  "from the remote; refusing to push.", file=sys.stderr)
+            return 1
+        push_tip, pending = state
+        if odd_url or pending:
+            target = (f"'{targets[0].name}'" if len(targets) == 1
+                      else f"{len(targets)} tracks")
+            gate = push_approval_gate(
+                odd_url or dest, "unshare-track",
+                folder if do_all else targets[0].name, branch, pending,
+                flags.get("--confirm"), unverified=bool(odd_url),
+                is_public=needs_confirm(dest, cfg) if dest else True,
+                action=f"taking {target} local-only")
+            if gate:
+                print(gate)
+                return 0
     shared_dir = pw.shared_tier_dir(entry)
     if shared_dir is None:
         print(f"ERROR: could not open the shared plan branch '{branch}' for "
@@ -152,7 +185,7 @@ def run(args: list) -> int:
               f"`plan-branch push {folder}` to publish it.")
         return 1 if failed else 0
 
-    proc = pw.push_plan_branch(Path(local).expanduser(), branch)
+    proc = pw.push_commit(Path(local).expanduser(), branch, push_tip)
     if proc is None or proc.returncode != 0:
         err = (getattr(proc, "stderr", "") or "").strip()
         print(f"ERROR: demoted + committed locally, but the push failed: "

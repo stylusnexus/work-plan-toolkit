@@ -25,7 +25,9 @@ from lib.tracks import (
     discover_tracks, find_track_by_name, parse_track_repo_arg, AmbiguousTrackError,
 )
 from lib import plan_worktree as pw
-from lib.write_guard import needs_confirm, make_token, valid_token
+from lib.write_guard import (
+    needs_confirm, make_token, valid_token, push_approval_gate,
+)
 from lib.prompts import parse_flags
 
 KNOWN = {"--repo", "--no-push", "--confirm"}
@@ -80,11 +82,40 @@ def run(args: list) -> int:
     # Exposure gate (the push is what publishes). Fire BEFORE any mutation so the
     # viewer's modal lands first; --no-push keeps it local, so no gate. Fails
     # CLOSED on unknown visibility (same as plan-branch push).
-    if not no_push and needs_confirm(github, cfg):
+    # The gate is bound to where `git push origin` actually goes (#619), not
+    # the configured slug; any mismatch / unrecognised push URL stops here.
+    if not no_push:
+        push_dest, dest_err, odd_url = pw.resolve_push_destination(
+            Path(local).expanduser(), github)
+        if push_dest is None and not odd_url:
+            print(f"ERROR: {dest_err}", file=sys.stderr)
+            return 1
+        # Record what a push would publish RIGHT NOW (the remote's real tip,
+        # #616). The command's own commit does not exist yet, so everything
+        # listed is someone else's. Fails closed if it cannot be read.
+        state = pw.outgoing_commits(Path(local).expanduser(), branch)
+        if state is None:
+            print(f"ERROR: could not read the unpushed commits on '{branch}' "
+                  "from the remote; refusing to push.", file=sys.stderr)
+            return 1
+        push_tip, pending = state
         confirm = flags.get("--confirm")
-        if not (isinstance(confirm, str) and valid_token(confirm, github, track.name)):
-            print(_needs_confirm_json(github, branch, track.name))
-            return 0
+        if odd_url or pending:
+            # Unverifiable destination and/or other unpushed commits: one
+            # approval, bound to destination + command + track + exact list.
+            gate = push_approval_gate(
+                odd_url or push_dest, "push-track", track.name, branch,
+                pending, confirm, unverified=bool(odd_url),
+                is_public=needs_confirm(push_dest, cfg) if push_dest else True,
+                action=f"promoting '{track.name}'")
+            if gate:
+                print(gate)
+                return 0
+        elif needs_confirm(push_dest, cfg):
+            if not (isinstance(confirm, str)
+                    and valid_token(confirm, push_dest, track.name)):
+                print(_needs_confirm_json(push_dest, branch, track.name))
+                return 0
 
     # Resolve (and ensure) the shared-tier worktree dir.
     shared_dir = pw.shared_tier_dir(entry)
@@ -128,7 +159,7 @@ def run(args: list) -> int:
               f"{sha}). Run `plan-branch push {track.folder}` to share it.")
         return 0
 
-    proc = pw.push_plan_branch(Path(local).expanduser(), branch)
+    proc = pw.push_commit(Path(local).expanduser(), branch, push_tip)
     if proc is None or proc.returncode != 0:
         err = (getattr(proc, "stderr", "") or "").strip()
         if "protected" in err.lower() or "pull request" in err.lower():

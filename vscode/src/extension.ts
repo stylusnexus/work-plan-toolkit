@@ -10,6 +10,8 @@ import {
 } from "./cli.ts";
 import type { NotesVcsStatus, AuthState, DoctorFinding } from "./cli.ts";
 import { SNAPSHOT_KEY } from "./authCache.ts";
+import { BackgroundRefreshGate } from "./refreshGate.ts";
+import { pausedNote } from "./rateLimit.ts";
 import type { Snapshot, SnapshotStore } from "./authCache.ts";
 import { buildDoctorStatus, diagnosticsToast, formatDiagnostics } from "./doctor.ts";
 import { pickAutoFocusSlug } from "./autofocus.ts";
@@ -97,6 +99,14 @@ export function activate(context: vscode.ExtensionContext): void {
       describeView(provider.activeLens, provider.activeSort) || undefined;
   };
   context.subscriptions.push(provider.onDidChangeTreeData(syncViewDescription));
+
+  // Low GitHub budget (#630): say so in plain words under the view title while
+  // issue data is paused; cleared once a later export no longer reports it.
+  const syncRateLimitNote = (): void => {
+    const until = provider.rateLimitPausedUntil;
+    treeView.message = until === null ? undefined : pausedNote(until);
+  };
+  context.subscriptions.push(provider.onDidChangeTreeData(syncRateLimitNote));
 
   // Activity-bar badge (#215): blocked-track count (the loud signal), falling
   // back to total open issues, cleared at zero. Recomputed on every tree change
@@ -211,6 +221,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
 
+  const refreshGate = new BackgroundRefreshGate();
+
   const refreshAndRerender = async (): Promise<void> => {
     await provider.refresh();
     rerenderPanel();
@@ -229,6 +241,17 @@ export function activate(context: vscode.ExtensionContext): void {
   // Plain/auto refresh keeps calling refreshAndRerender, so background polls
   // never pop a toast.
   const refreshAfterWrite = async (): Promise<void> => {
+    // One write = one export (#628): mark the write before and after the
+    // refresh so the track-file watcher's echo of this same write is dropped.
+    refreshGate.noteWrite();
+    try {
+      await refreshAfterWriteInner();
+    } finally {
+      refreshGate.noteWrite();
+    }
+  };
+
+  const refreshAfterWriteInner = async (): Promise<void> => {
     // Snapshot the prior notes-vcs state (root + HEAD) before the refresh so the
     // Undo decision compares against what we last saw.
     const before = notesState;
@@ -4250,6 +4273,68 @@ export function activate(context: vscode.ExtensionContext): void {
 
   let autoRefreshDisposable: vscode.Disposable | undefined;
 
+  // Background refreshes (timer / track-file watcher / focus catch-up) go through
+  // the gate (#628): skipped while the window is unfocused or no Work Plan view
+  // is visible (one catch-up on return), spaced by a minimum gap, and a watcher
+  // echo of our own write is dropped. Manual and post-write refreshes bypass it.
+  const isBackgroundActive = (): boolean =>
+    vscode.window.state.focused &&
+    (treeView.visible || (WorkPlanPanel.getCurrent()?.visible ?? false));
+  let deferredRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const requestBackgroundRefresh = (source: "timer" | "watcher" | "catchup"): void => {
+    const d = refreshGate.decide(
+      source, isBackgroundActive(), provider.lastRefreshFinishedAt, provider.rateLimitPausedUntil,
+    );
+    if (d.action === "defer") {
+      // The timer's next tick is further out than the gap; only watcher/catch-up
+      // events (which have no next tick) need a retry — one timer, coalesced.
+      if (source !== "timer" && !deferredRefreshTimer) {
+        deferredRefreshTimer = setTimeout(() => {
+          deferredRefreshTimer = undefined;
+          requestBackgroundRefresh(source);
+        }, d.retryInMs);
+      }
+      return;
+    }
+    if (d.action !== "run") return;
+    // Timer ticks drop when a run is in flight (#423); watcher/catch-up queue a
+    // trailing run so a write landing mid-refresh is not lost.
+    const run = source === "timer"
+      ? provider.refreshIfIdle()
+      : provider.refresh().then(() => true);
+    run.then((ran) => {
+      if (ran) rerenderPanel();
+    }).catch((err: unknown) => {
+      console.error(`Work Plan: ${source} refresh failed:`, err);
+    });
+  };
+
+  // Resume after a rate-limit pause (#630): one timer, armed whenever the tree
+  // reports a pause, fires a catch-up refresh just after the reset time.
+  let rateLimitResumeTimer: ReturnType<typeof setTimeout> | undefined;
+  const armRateLimitResume = (): void => {
+    const until = provider.rateLimitPausedUntil;
+    if (until === null || rateLimitResumeTimer) return;
+    rateLimitResumeTimer = setTimeout(() => {
+      rateLimitResumeTimer = undefined;
+      requestBackgroundRefresh("catchup");
+      armRateLimitResume(); // a later reset may still be pending
+    }, Math.max(0, until - Date.now()) + 1_000);
+  };
+
+  context.subscriptions.push(
+    provider.onDidChangeTreeData(armRateLimitResume),
+    { dispose: () => { if (rateLimitResumeTimer) clearTimeout(rateLimitResumeTimer); } },
+    vscode.window.onDidChangeWindowState(() => {
+      if (refreshGate.takeCatchUp(isBackgroundActive())) requestBackgroundRefresh("catchup");
+    }),
+    treeView.onDidChangeVisibility(() => {
+      if (refreshGate.takeCatchUp(isBackgroundActive())) requestBackgroundRefresh("catchup");
+    }),
+    { dispose: () => { if (deferredRefreshTimer) clearTimeout(deferredRefreshTimer); } },
+  );
+
   const restartAutoRefresh = (): void => {
     autoRefreshDisposable?.dispose();
     autoRefreshDisposable = undefined;
@@ -4262,11 +4347,7 @@ export function activate(context: vscode.ExtensionContext): void {
       // export slower than the interval can't keep refresh permanently busy.
       // A skipped tick doesn't re-render — the in-flight run's caller does.
       const handle = setInterval(() => {
-        provider.refreshIfIdle().then((ran) => {
-          if (ran) rerenderPanel();
-        }).catch((err: unknown) => {
-          console.error("Work Plan: auto-refresh failed:", err);
-        });
+        requestBackgroundRefresh("timer");
       }, intervalSecs * 1000);
       autoRefreshDisposable = new vscode.Disposable(() => clearInterval(handle));
       context.subscriptions.push(autoRefreshDisposable);
@@ -4310,9 +4391,7 @@ export function activate(context: vscode.ExtensionContext): void {
           if (trackRefreshTimer) clearTimeout(trackRefreshTimer);
           trackRefreshTimer = setTimeout(() => {
             trackRefreshTimer = undefined;
-            provider.refresh().then(() => rerenderPanel()).catch((err: unknown) => {
-              console.error("Work Plan: track-file refresh failed:", err);
-            });
+            requestBackgroundRefresh("watcher");
           }, 1000);
         });
         w.on("error", () => { /* dir removed — dropped on the next sync */ });

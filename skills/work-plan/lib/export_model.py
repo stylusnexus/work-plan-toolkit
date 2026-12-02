@@ -123,7 +123,8 @@ def build_export(tracks, issues_by_track, visibility, now: str,
                  untracked_by_repo=None, config_repos=None,
                  plan_by_track=None, hot_by_track=None,
                  next_up_default=None, tier_duplicates=None,
-                 fetch_failed_repos=None, references_by_track=None) -> dict:
+                 fetch_failed_repos=None, references_by_track=None,
+                 github_rate_limit=None) -> dict:
     plan_by_track = plan_by_track or {}
     hot_by_track = hot_by_track or {}
     references_by_track = references_by_track or {}
@@ -259,4 +260,10 @@ def build_export(tracks, issues_by_track, visibility, now: str,
     # right now" and retains its last-good data for these repos instead of
     # showing an implied-empty Untracked bucket.
     out["github_fetch_errors"] = list(fetch_failed_repos or [])
+    # GitHub GraphQL budget read at export time (#630, additive): {remaining,
+    # limit, reset_epoch, reset_iso, skipped}, or null when it could not be read.
+    # `skipped: true` means the GitHub phases did not run (budget nearly spent),
+    # so every tracked repo is also listed in github_fetch_errors above and the
+    # viewer keeps its last-good data until `reset_epoch`.
+    out["github_rate_limit"] = github_rate_limit
     return out

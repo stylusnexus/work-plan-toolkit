@@ -6,6 +6,28 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.25.0] - 2026-12-02
+
+### Added
+
+- **Refreshes pause when your GitHub budget runs low.** Below 250 requests left,
+  automatic refreshes stop until the limit resets, the tree shows when they
+  resume, and the issue data you already have stays on screen. Manual refresh
+  still works.
+
+### Changed
+
+- **Far fewer background refreshes.** Saving a track no longer starts a chain of
+  exports, and refreshes triggered close together merge into one.
+- **A refresh costs about 50 GitHub requests instead of 500–1,000.** The CLI no
+  longer falls back to one request per issue when a batch fails.
+
+### Security
+
+- Closing, renaming or pushing a track now refuses symlinked files and asks for
+  approval when a push would go to a public repo or include other pending
+  commits.
+
 ## [0.24.2] - 2026-11-26
 
 ### Fixed

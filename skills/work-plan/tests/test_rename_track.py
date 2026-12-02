@@ -18,6 +18,8 @@ Covers:
 """
 import io
 import json
+import os
+import tempfile
 import subprocess
 import sys
 import unittest
@@ -349,3 +351,49 @@ class RenameTrackCommitTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RenameSymlinkedTrackTest(unittest.TestCase):
+    """#618: rename must not copy a symlinked source into a new file."""
+
+    def _run(self, notes, track_path, args):
+        cfg = {"notes_root": str(notes), "repos": {}}
+        t = _track("linked", path=str(track_path))
+        buf = io.StringIO()
+        with patch("commands.rename_track.load_config", return_value=cfg), \
+             patch("commands.rename_track.discover_tracks", return_value=[t]), \
+             redirect_stdout(buf):
+            rc = rename_track.run(args)
+        return rc, buf.getvalue()
+
+    def test_symlinked_source_refused_nothing_written(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            notes = base / "notes" / "myrepo"
+            notes.mkdir(parents=True)
+            outside = base / "outside.md"
+            outside.write_text("TOP SECRET\n", encoding="utf-8")
+            link = notes / "linked.md"
+            try:
+                os.symlink(outside, link)
+            except OSError as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            rc, out = self._run(base / "notes", link, ["linked", "renamed"])
+            self.assertEqual(rc, 1)
+            self.assertIn("refusing", out)
+            self.assertTrue(link.is_symlink())
+            self.assertFalse((notes / "renamed.md").exists())
+            self.assertEqual(outside.read_text(encoding="utf-8"), "TOP SECRET\n")
+
+    def test_regular_source_still_renames(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            notes = base / "notes" / "myrepo"
+            notes.mkdir(parents=True)
+            src = notes / "linked.md"
+            src.write_text("---\ntrack: linked\n---\n\n# linked\n", encoding="utf-8")
+            with patch("commands.rename_track.write_file") as mw, \
+                 patch("lib.write_guard.repo_visibility", return_value="PRIVATE"):
+                rc, out = self._run(base / "notes", src, ["linked", "renamed"])
+            self.assertEqual(rc, 0)
+            mw.assert_called_once()

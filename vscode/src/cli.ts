@@ -73,11 +73,39 @@ export function isAlreadyExistsError(err: unknown): boolean {
 // Real process runner — thin by design; not unit-tested
 // ---------------------------------------------------------------------------
 
+/** Kill a CLI call that runs longer than this (#628). Generous: a big-setup
+ *  `export` takes ~10-30 s, so this only catches a genuinely hung child. */
+export const CLI_TIMEOUT_MS = 120_000;
+
+/** Bound for commands that legitimately run long: bulk GitHub/git work (push,
+ *  refresh-md, hygiene, reconcile, init-repo) and the prompt-building /
+ *  suggestion commands the viewer relays to an AI session (auto-triage,
+ *  handoff). */
+export const CLI_LONG_TIMEOUT_MS = 600_000;
+
+const LONG_RUNNING_COMMANDS = new Set([
+  "push-track", "refresh-md", "hygiene", "reconcile", "init-repo",
+  "auto-triage", "handoff",
+]);
+
+/** The spawn timeout for a CLI invocation, chosen by its leading verb. */
+export function cliTimeoutMs(
+  args: string[],
+  limits: { defaultMs: number; longMs: number } = { defaultMs: CLI_TIMEOUT_MS, longMs: CLI_LONG_TIMEOUT_MS },
+): number {
+  return LONG_RUNNING_COMMANDS.has(args[0] ?? "") ? limits.longMs : limits.defaultMs;
+}
+
 /**
  * Builds the production CliRunner from a resolved CLI path.
- * Rejects only on spawn failure (e.g. ENOENT); non-zero exit resolves normally.
+ * Rejects on spawn failure (e.g. ENOENT) or when the call outlives its timeout
+ * (child killed, CliError with code -1); non-zero exit resolves normally.
+ * `limits` exists so tests can use a short timeout.
  */
-export function makeSpawnRunner(cliPath: string): CliRunner {
+export function makeSpawnRunner(
+  cliPath: string,
+  limits?: { defaultMs: number; longMs: number },
+): CliRunner {
   return (args: string[], opts?: CliRunOpts): Promise<CliResult> => {
     return new Promise((resolve, reject) => {
       // cwd: undefined keeps spawn's default (the extension host's cwd), so
@@ -96,13 +124,33 @@ export function makeSpawnRunner(cliPath: string): CliRunner {
         stderr += chunk.toString();
       });
 
+      const timeoutMs = cliTimeoutMs(args, limits);
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        child.kill("SIGTERM");
+        // A child that ignores SIGTERM must not linger forever.
+        setTimeout(() => child.kill("SIGKILL"), 2000).unref();
+        reject(
+          new CliError({
+            message: `work-plan ${args[0] ?? "CLI"} timed out after ${Math.round(timeoutMs / 1000)}s and was stopped`,
+            args,
+            code: -1,
+            stdout,
+            stderr,
+          })
+        );
+      }, timeoutMs);
+
       child.on("close", (code: number | null) => {
+        clearTimeout(timer);
         if (settled) return;
         settled = true;
         resolve({ code: code ?? 1, stdout, stderr });
       });
 
       child.on("error", (err: NodeJS.ErrnoException) => {
+        clearTimeout(timer);
         if (settled) return;
         settled = true;
         if (err.code === "ENOENT") {

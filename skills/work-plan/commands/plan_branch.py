@@ -38,7 +38,9 @@ from lib.config import (
 from lib.git_state import is_safe_ref
 from lib.notes_readme import seed_readme
 from lib.prompts import parse_flags
-from lib.write_guard import needs_confirm, make_token, valid_token
+from lib.write_guard import (
+    needs_confirm, make_token, valid_token, unverified_destination_gate,
+)
 from lib import plan_worktree as pw
 
 _ACTIONS = ("init", "status", "sync", "push")
@@ -292,19 +294,33 @@ def _do_push(cfg, key, entry, github, local_path, flags) -> int:
     # short-circuit — needs_confirm() fails CLOSED on empty/unknown visibility,
     # and that fail-closed behaviour must NOT be defeated (a config entry with a
     # null/empty github would otherwise push unguarded).
-    if needs_confirm(github, cfg):
+    # Bind the gate to where `git push origin` actually goes (#619), not the
+    # configured slug: stop on any mismatch / unrecognised push URL.
+    dest, dest_err, odd_url = pw.resolve_push_destination(local_path, github)
+    if odd_url:
+        # Not a verifiable match for the configured repo: approval bound to
+        # this exact URL (visibility unknown -> always asks).
+        gate = unverified_destination_gate(
+            odd_url, "plan-branch-push", key, branch, flags.get("--confirm"))
+        if gate:
+            print(gate)
+            return 0
+    elif dest is None:
+        print(f"ERROR: {dest_err}")
+        return 1
+    elif needs_confirm(dest, cfg):
         confirm = flags.get("--confirm")
-        if not (isinstance(confirm, str) and valid_token(confirm, github, branch)):
+        if not (isinstance(confirm, str) and valid_token(confirm, dest, branch)):
             print(json.dumps({
                 "needs_confirm": True,
                 "reason": (
-                    f"{github} is PUBLIC (or its visibility is unknown). Pushing "
+                    f"{dest} is PUBLIC (or its visibility is unknown). Pushing "
                     f"'{branch}' makes your plan files — issue notes, priorities, "
                     "and planning text — visible to anyone on the internet, and "
                     "they remain in public git history even if the branch is "
                     "later deleted."
                 ),
-                "token": make_token(github, branch),
+                "token": make_token(dest, branch),
             }))
             return 0
 

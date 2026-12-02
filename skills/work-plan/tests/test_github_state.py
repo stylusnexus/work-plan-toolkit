@@ -17,6 +17,7 @@ from lib.github_state import (
     gh_auth_status,
     _GQL_FIELDS_LEAN, _GQL_FIELDS_FULL,
     _gql_query, _GQL_ISSUE_DEPS,
+    _is_rate_limited, GH_MAX_CONCURRENT, EXPORT_FALLBACK_CAP,
 )
 
 
@@ -800,6 +801,182 @@ class TestRepoFullNameLiveRedirect(unittest.TestCase):
             self.skipTest("gh not authenticated — skipping live network check")
         result = repo_full_name("evemcgivern/musical-family-trees")
         self.assertEqual(result, "evemcgivern/soundstellation")
+
+def _node(n):
+    return {"number": n, "title": f"Issue {n}", "state": "OPEN",
+            "assignees": {"nodes": []}, "milestone": None}
+
+
+def _chunk_stdout(numbers, errors=None, missing=()):
+    nodes = {f"i{n}": (None if n in missing else _node(n)) for n in numbers}
+    body = {"data": {"repository": nodes}}
+    if errors:
+        body["errors"] = errors
+    return json.dumps(body)
+
+
+_RATE_ERR = [{"type": "RATE_LIMIT", "message": "API rate limit already exceeded"}]
+
+
+def _view_ok(args):
+    n = int(args[3])
+    return MagicMock(returncode=0, stderr="", stdout=json.dumps(
+        {"number": n, "state": "OPEN", "labels": [], "title": f"Issue {n}"}))
+
+
+class IsRateLimitedTest(unittest.TestCase):
+    def _proc(self, rc=1, stdout="", stderr=""):
+        return MagicMock(returncode=rc, stdout=stdout, stderr=stderr)
+
+    def test_json_error_type_and_code(self):
+        self.assertTrue(_is_rate_limited({"errors": _RATE_ERR}))
+        self.assertTrue(_is_rate_limited({"errors": [{"code": "graphql_rate_limit"}]}))
+        self.assertTrue(_is_rate_limited(self._proc(stdout=_chunk_stdout([1], _RATE_ERR))))
+
+    def test_stderr_wordings(self):
+        for text in ("API rate limit exceeded", "You have exceeded a secondary rate limit",
+                     "abuse detection mechanism", "gh: HTTP 429", "Too Many Requests",
+                     "rate-limit hit"):
+            self.assertTrue(_is_rate_limited(self._proc(stderr=text)), text)
+
+    def test_near_misses_are_not_rate_limits(self):
+        for text in ("Could not resolve to a Repository with the name 'a/b'",
+                     "gh: Not Found (HTTP 404)", "Resource not accessible by integration",
+                     "HTTP 404: Could not resolve to an issue; rate limit docs",
+                     "connection reset", ""):
+            self.assertFalse(_is_rate_limited(self._proc(stderr=text)), text)
+        self.assertFalse(_is_rate_limited(
+            {"errors": [{"type": "NOT_FOUND", "message": "Could not resolve to an Issue"}]}))
+        self.assertFalse(_is_rate_limited({"data": {}}))
+
+    def test_success_stdout_mentioning_rate_limit_is_ignored(self):
+        body = json.dumps({"data": {"repository": {"i1": {"number": 1, "title": "rate limit docs"}}}})
+        self.assertFalse(_is_rate_limited(self._proc(rc=0, stdout=body)))
+        self.assertFalse(_is_rate_limited(self._proc(rc=1, stdout=body)))
+
+
+class FallbackBurstTest(unittest.TestCase):
+    """#631: partial data kept, rate limits stop fan-out, fallback capped, concurrency bounded."""
+
+    @patch("lib.github_state.subprocess.run")
+    def test_nonzero_exit_with_partial_data_keeps_nodes(self, mock_run):
+        err = [{"type": "NOT_FOUND", "message": "Could not resolve to an Issue with the number of 3."}]
+        mock_run.return_value = MagicMock(
+            returncode=1, stderr="", stdout=_chunk_stdout([1, 2, 3], err, missing=(3,)))
+        result = fetch_repo_issues_graphql("org/repo", [1, 2, 3])
+        self.assertEqual(set(result), {1, 2})
+        self.assertFalse(result.rate_limited)
+
+    @patch("lib.github_state.subprocess.run")
+    def test_only_genuinely_missing_numbers_fall_back(self, mock_run):
+        err = [{"type": "NOT_FOUND", "message": "Could not resolve to an Issue"}]
+
+        def fake(args, **kw):
+            if args[:3] == ["gh", "api", "graphql"]:
+                return MagicMock(returncode=1, stderr="",
+                                 stdout=_chunk_stdout([1, 2, 3], err, missing=(3,)))
+            return _view_ok(args)
+        mock_run.side_effect = fake
+        result = fetch_export_issues({"org/repo": [1, 2, 3]})
+        self.assertEqual(set(result), {("org/repo", 1), ("org/repo", 2), ("org/repo", 3)})
+        views = [c for c in mock_run.call_args_list if c[0][0][:3] == ["gh", "issue", "view"]]
+        self.assertEqual([c[0][0][3] for c in views], ["3"])
+
+    @patch("lib.github_state.subprocess.run")
+    def test_rate_limited_chunk_makes_zero_view_calls(self, mock_run):
+        mock_run.return_value = MagicMock(
+            returncode=1, stderr="", stdout=json.dumps({"errors": _RATE_ERR}))
+        result = fetch_export_issues({"org/a": [1, 2, 3], "org/b": [4]})
+        self.assertEqual(dict(result), {})
+        self.assertEqual(sorted(result.unavailable_repos), ["org/a", "org/b"])
+        for c in mock_run.call_args_list:
+            self.assertEqual(c[0][0][:3], ["gh", "api", "graphql"])
+
+    @patch("lib.github_state.subprocess.run")
+    def test_rate_limit_in_one_repo_stops_fallback_everywhere(self, mock_run):
+        def fake(args, **kw):
+            if "repository(owner: \"org\", name: \"a\")" in args[-1]:
+                return MagicMock(returncode=1, stderr="API rate limit exceeded", stdout="")
+            return MagicMock(returncode=0, stderr="", stdout=_chunk_stdout([1], missing=(1,)))
+        mock_run.side_effect = fake
+        result = fetch_export_issues({"org/a": [1], "org/b": [1]})
+        self.assertEqual(result.unavailable_repos, ["org/a"])
+        for c in mock_run.call_args_list:
+            self.assertEqual(c[0][0][:3], ["gh", "api", "graphql"])
+
+    @patch("lib.github_state.fetch_repo_issues_graphql", return_value={})
+    @patch("lib.github_state.subprocess.run")
+    def test_fallback_cap_holds(self, mock_run, _gql):
+        mock_run.side_effect = lambda args, **kw: _view_ok(args)
+        nums = list(range(1, 501))
+        result = fetch_export_issues({"org/repo": nums})
+        self.assertEqual(mock_run.call_count, EXPORT_FALLBACK_CAP)
+        self.assertEqual(len(result), EXPORT_FALLBACK_CAP)
+        self.assertEqual(result.unavailable_repos, ["org/repo"])
+
+    @patch("lib.github_state.fetch_repo_issues_graphql", return_value={})
+    @patch("lib.github_state.subprocess.run")
+    def test_rate_limit_seen_by_fallback_stops_further_calls(self, mock_run, _gql):
+        mock_run.return_value = MagicMock(returncode=1, stdout="", stderr="HTTP 429: too many requests")
+        result = fetch_export_issues({"org/repo": list(range(1, 31))}, max_workers=1)
+        self.assertEqual(mock_run.call_count, 1)
+        self.assertEqual(dict(result), {})
+        self.assertEqual(result.unavailable_repos, ["org/repo"])
+
+    @patch("lib.github_state.fetch_issue")
+    @patch("lib.github_state.fetch_repo_issues_graphql")
+    def test_serial_fetch_issues_stops_on_rate_limit(self, mock_gql, mock_fi):
+        mock_gql.return_value = {}
+
+        def fake(repo, num, stop=None):
+            stop.set()
+            return None
+        mock_fi.side_effect = fake
+        self.assertEqual(fetch_issues("org/repo", [1, 2, 3]), [])
+        self.assertEqual(mock_fi.call_count, 1)
+
+    @patch("lib.github_state.fetch_issue")
+    @patch("lib.github_state.fetch_repo_issues_graphql")
+    def test_serial_fetch_issues_skips_fallback_when_gql_rate_limited(self, mock_gql, mock_fi):
+        from lib.github_state import _GqlResult
+        res = _GqlResult()
+        res.rate_limited = True
+        mock_gql.return_value = res
+        self.assertEqual(fetch_issues("org/repo", [1, 2]), [])
+        mock_fi.assert_not_called()
+
+    @patch("lib.github_state.subprocess.run")
+    def test_concurrency_never_exceeds_semaphore(self, mock_run):
+        import threading
+        import time
+        lock = threading.Lock()
+        state = {"now": 0, "max": 0}
+
+        def fake(args, **kw):
+            with lock:
+                state["now"] += 1
+                state["max"] = max(state["max"], state["now"])
+            time.sleep(0.01)
+            with lock:
+                state["now"] -= 1
+            if args[:3] == ["gh", "api", "graphql"]:
+                return MagicMock(returncode=0, stderr="", stdout=_chunk_stdout([], ))
+            return MagicMock(returncode=1, stderr="not found", stdout="")
+        mock_run.side_effect = fake
+        # 6 repos x 3 chunks of 100, plus the capped per-issue fallback
+        repos = {f"org/r{i}": list(range(1, 251)) for i in range(6)}
+        fetch_export_issues(repos)
+        self.assertGreater(mock_run.call_count, GH_MAX_CONCURRENT)
+        self.assertLessEqual(state["max"], GH_MAX_CONCURRENT)
+        self.assertGreaterEqual(state["max"], 2)
+
+    @patch("lib.github_state.subprocess.run")
+    def test_success_path_unchanged(self, mock_run):
+        mock_run.return_value = MagicMock(returncode=0, stdout=_gql_response(_GQL_NODES))
+        result = fetch_export_issues({"org/repo": [487, 99]})
+        self.assertEqual(set(result), {("org/repo", 487), ("org/repo", 99)})
+        self.assertEqual(result.unavailable_repos, [])
+        self.assertEqual(mock_run.call_count, 1)
 
 
 if __name__ == "__main__":

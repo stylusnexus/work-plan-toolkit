@@ -2,9 +2,11 @@
 import json
 import re
 import subprocess
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Iterable, Optional
 
+from lib import rate_limit
 from lib.in_progress import IN_PROGRESS_LABEL
 
 PRIORITY_LABELS = ("priority/P0", "priority/P1", "priority/P2", "priority/P3")
@@ -21,6 +23,96 @@ GQL_CHUNK = 100  # issues per GraphQL query; GitHub GraphQL complexity budget ~5
 # VS Code extension that spawns it) indefinitely (#196). The concurrent fetch
 # paths compound an unbounded stall across a thread pool, so this matters.
 GH_TIMEOUT = 30
+
+# Hard ceiling on simultaneous `gh` subprocesses across every pool in the
+# export fetch phase (repos x chunks x fallback x open-issues x visibility).
+# Nested pools of 8 used to reach dozens of live processes; GitHub throttles
+# bursts like that (#631). 4 keeps a 63-track export fast (calls are network
+# bound, a few in flight saturate it) while staying well under the concurrent
+# request limits GitHub documents for secondary rate limits.
+GH_MAX_CONCURRENT = 4
+_GH_SLOTS = threading.BoundedSemaphore(GH_MAX_CONCURRENT)
+
+# Per-run cap on single-issue `gh issue view` fallback calls in
+# fetch_export_issues. A healthy export needs a handful (issues GraphQL really
+# cannot return: deleted, transferred, no access). 40 covers that with room
+# to spare; a measured failing run made 1,578 such calls. Numbers beyond the
+# cap stay unavailable instead of being fetched.
+EXPORT_FALLBACK_CAP = 40
+
+_RATE_LIMIT_RE = re.compile(
+    r"rate[ _-]?limit|abuse detection|HTTP 429|too many requests", re.IGNORECASE)
+_NOT_RATE_LIMIT_RE = re.compile(
+    r"could not resolve to a|HTTP 404|\bnot found\b|resource not accessible",
+    re.IGNORECASE)
+
+
+def _gh_run(args):
+    """subprocess.run for `gh` under the shared concurrency limit."""
+    with _GH_SLOTS:
+        return subprocess.run(args, capture_output=True, text=True, timeout=GH_TIMEOUT)
+
+
+def _text_is_rate_limited(text) -> bool:
+    if not isinstance(text, str) or not text:
+        return False
+    return bool(_RATE_LIMIT_RE.search(text)) and not _NOT_RATE_LIMIT_RE.search(text)
+
+
+def _errors_are_rate_limited(errors) -> bool:
+    if not isinstance(errors, list):
+        return False
+    for err in errors:
+        if not isinstance(err, dict):
+            continue
+        if err.get("type") == "RATE_LIMIT" or err.get("code") == "graphql_rate_limit":
+            return True
+        if _text_is_rate_limited(err.get("message")):
+            return True
+    return False
+
+
+def _is_rate_limited(proc_or_json) -> bool:
+    """True when a `gh` result says GitHub throttled us.
+
+    Accepts a CompletedProcess-like object or an already-parsed GraphQL JSON
+    dict. JSON `errors` of type RATE_LIMIT / code graphql_rate_limit count; so
+    does rate-limit wording (secondary limits, abuse detection, HTTP 429) in
+    stderr or in non-JSON stdout of a failed call. Unrelated failures (unknown
+    repo, 404, no access) do not. A successful call's stdout is never scanned
+    as text: issue titles can say "rate limit"."""
+    if isinstance(proc_or_json, dict):
+        return _errors_are_rate_limited(proc_or_json.get("errors"))
+    if getattr(proc_or_json, "returncode", 0) == 0:
+        return False
+    stdout = getattr(proc_or_json, "stdout", "")
+    parsed = None
+    if isinstance(stdout, str) and stdout.strip():
+        try:
+            parsed = json.loads(stdout)
+        except ValueError:
+            parsed = None
+    if isinstance(parsed, dict):
+        if _errors_are_rate_limited(parsed.get("errors")):
+            return True
+    elif _text_is_rate_limited(stdout):
+        return True
+    return _text_is_rate_limited(getattr(proc_or_json, "stderr", ""))
+
+
+class _GqlResult(dict):
+    """{number: issue} from fetch_repo_issues_graphql, plus whether any chunk
+    was rate limited. Plain-dict compatible for every existing caller."""
+    rate_limited = False
+
+
+class ExportIssueMap(dict):
+    """{(repo, number): issue} from fetch_export_issues. `unavailable_repos`
+    lists repos that lost issues to a rate limit or the fallback cap, so the
+    export can report them in github_fetch_errors."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.unavailable_repos: list = []
 
 
 def _valid_repo(repo: str) -> bool:
@@ -150,21 +242,23 @@ def gh_auth_status() -> dict:
             "probe_ok": probe_ok, "user": user, "error": error}
 
 
-def fetch_issue(repo: str, number: int) -> Optional[dict]:
+def fetch_issue(repo: str, number: int, stop=None) -> Optional[dict]:
     """Fetch a single issue via gh. Returns parsed dict on success, None on failure.
-    Never raises — a missing `gh` binary, a timeout, or a bad repo yields None."""
+    Never raises — a missing `gh` binary, a timeout, or a bad repo yields None.
+    `stop` (a threading.Event) is set when gh reports a rate limit, so a caller
+    running many fetches can quit early."""
     if not _valid_repo(repo):
         return None
     try:
-        proc = subprocess.run(
+        proc = _gh_run(
             ["gh", "issue", "view", str(number),
              "--repo", repo,
-             "--json", _GH_ISSUE_FIELDS],
-            capture_output=True, text=True, timeout=GH_TIMEOUT,
-        )
+             "--json", _GH_ISSUE_FIELDS])
     except Exception:
         return None
     if proc.returncode != 0:
+        if stop is not None and _is_rate_limited(proc):
+            stop.set()
         return None
     try:
         return json.loads(proc.stdout)
@@ -182,23 +276,29 @@ def fetch_issues(repo: str, issue_numbers: Iterable[int]) -> list[dict]:
         return []
     # Fast path: batched GraphQL with full field set
     gql_results = fetch_repo_issues_graphql(repo, nums, fields=_GQL_FIELDS_FULL)
-    # Fall back to per-issue fetch for anything GraphQL missed
+    # Fall back to per-issue fetch for anything GraphQL missed, unless GitHub
+    # has said we are rate limited (more calls would only make it worse).
+    stop = threading.Event()
+    if getattr(gql_results, "rate_limited", False):
+        stop.set()
     results = []
     for num in nums:
         issue = gql_results.get(num)
-        if issue is None:
-            issue = fetch_issue(repo, num)
+        if issue is None and not stop.is_set():
+            issue = fetch_issue(repo, num, stop=stop)
         if issue is not None:
             results.append(issue)
     return results
 
 
-def fetch_issues_concurrent(jobs: Iterable[tuple], max_workers: int = MAX_FETCH_WORKERS) -> dict:
+def fetch_issues_concurrent(jobs: Iterable[tuple], max_workers: int = MAX_FETCH_WORKERS,
+                            stop=None) -> dict:
     """Fetch multiple (repo, number) pairs concurrently.
 
     Dedupes jobs (first-seen order preserved). Returns a dict keyed by
     (repo, number) containing only successful fetches (None results omitted).
-    Empty jobs -> {}.
+    Empty jobs -> {}. When `stop` (a threading.Event) is given, jobs not yet
+    started are skipped once it is set, and a rate-limited call sets it.
     """
     unique_jobs = list(dict.fromkeys(jobs))
     if not unique_jobs:
@@ -206,8 +306,16 @@ def fetch_issues_concurrent(jobs: Iterable[tuple], max_workers: int = MAX_FETCH_
     workers = min(max_workers, len(unique_jobs))
     result: dict[tuple, dict] = {}
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(fetch_issue, repo, num): (repo, num)
-                   for repo, num in unique_jobs}
+        if stop is None:
+            futures = {pool.submit(fetch_issue, repo, num): (repo, num)
+                       for repo, num in unique_jobs}
+        else:
+            def _one(repo, num):
+                if stop.is_set():
+                    return None
+                return fetch_issue(repo, num, stop=stop)
+            futures = {pool.submit(_one, repo, num): (repo, num)
+                       for repo, num in unique_jobs}
         for future, key in futures.items():
             issue = future.result()
             if issue is not None:
@@ -371,31 +479,38 @@ def fetch_repo_issues_graphql(repo: str, numbers, chunk: int = GQL_CHUNK,
     chunks = [nums[i:i + chunk] for i in range(0, len(nums), chunk)]
 
     def _run(batch):
+        """Returns ({number: issue}, rate_limited). gh exits 1 when the response
+        carries `errors`, but `data` may still hold most issues, so stdout is
+        parsed whatever the exit code and every non-null node is kept."""
         try:
-            proc = subprocess.run(
-                ["gh", "api", "graphql", "-f", "query=" + _gql_query(owner, name, batch, fields=fields)],
-                capture_output=True, text=True, timeout=GH_TIMEOUT,
-            )
+            proc = _gh_run(
+                ["gh", "api", "graphql", "-f", "query=" + _gql_query(owner, name, batch, fields=fields)])
         except Exception:
-            return {}
-        if proc.returncode != 0 or not proc.stdout.strip():
-            return {}
+            return {}, False
+        limited = _is_rate_limited(proc)
+        if not proc.stdout.strip():
+            return {}, limited
         try:
             data = json.loads(proc.stdout)
         except json.JSONDecodeError:
-            return {}
+            return {}, limited
+        if not isinstance(data, dict):
+            return {}, limited
+        limited = limited or _is_rate_limited(data)
         repo_obj = ((data.get("data") or {}).get("repository") or {})
         out = {}
         for node in repo_obj.values():
             norm = _normalize_gql_node(node)
             if norm and norm.get("number") is not None:
                 out[norm["number"]] = norm
-        return out
+        return out, limited
 
-    result = {}
+    result = _GqlResult()
     with ThreadPoolExecutor(max_workers=min(max_workers, len(chunks))) as ex:
-        for part in ex.map(_run, chunks):
+        for part, limited in ex.map(_run, chunks):
             result.update(part)
+            if limited:
+                result.rate_limited = True
     return result
 
 
@@ -414,18 +529,36 @@ def fetch_export_issues(repo_to_numbers: dict, max_workers: int = MAX_FETCH_WORK
                 repos)))
     except Exception:
         gql_by_repo = {r: {} for r in repos}
-    result, missing = {}, []
+    result, missing = ExportIssueMap(), []
+    unavailable: list = []
+    rate_limited_run = False
     for repo, numbers in repo_to_numbers.items():
         if not repo or not numbers:
             continue
         got = gql_by_repo.get(repo, {})
+        repo_limited = bool(getattr(got, "rate_limited", False))
+        if repo_limited:
+            rate_limited_run = True
+            unavailable.append(repo)
         for n in numbers:
             if n in got:
                 result[(repo, n)] = got[n]
-            else:
+            elif not repo_limited:
                 missing.append((repo, n))
-    if missing:
-        result.update(fetch_issues_concurrent(missing, max_workers=max_workers))
+    # Rate limits are account-wide: once any chunk was throttled, no repo
+    # gets per-issue calls. Otherwise cap the fallback for the whole run.
+    if missing and not rate_limited_run:
+        attempted = missing[:EXPORT_FALLBACK_CAP]
+        stop = threading.Event()
+        result.update(fetch_issues_concurrent(
+            attempted, max_workers=max_workers, stop=stop))
+        lost = missing[EXPORT_FALLBACK_CAP:]
+        if stop.is_set():  # throttled mid-fallback: unfetched numbers are unknown
+            lost = lost + [k for k in attempted if k not in result]
+        for repo in dict.fromkeys(r for r, _ in lost):
+            if repo not in unavailable:
+                unavailable.append(repo)
+    result.unavailable_repos = unavailable
     return result
 
 
@@ -442,16 +575,17 @@ def fetch_open_issues(repo: str, limit: int = 1000) -> Optional[list[dict]]:
     if not _REPO_RE.match(repo or ""):
         return None
     try:
-        proc = subprocess.run(
+        proc = _gh_run(
             ["gh", "issue", "list", "--repo", repo,
              "--state", "open",
              "--json", "number,title,state,assignees,milestone,labels",
-             "--limit", str(limit)],
-            capture_output=True, text=True, timeout=GH_TIMEOUT,
-        )
+             "--limit", str(limit)])
     except Exception:
         return None
-    if proc.returncode != 0 or not proc.stdout.strip():
+    if proc.returncode != 0:
+        rate_limit.note_gh_failure((proc.stderr or "") + (proc.stdout or ""))
+        return None
+    if not proc.stdout.strip():
         return None
     try:
         return json.loads(proc.stdout)
@@ -570,10 +704,7 @@ def repo_visibility(repo: str) -> Optional[str]:
         _VIS_CACHE[repo] = None
         return None
     try:
-        proc = subprocess.run(
-            ["gh", "repo", "view", repo, "--json", "visibility"],
-            capture_output=True, text=True, timeout=GH_TIMEOUT,
-        )
+        proc = _gh_run(["gh", "repo", "view", repo, "--json", "visibility"])
     except Exception:
         # Timeout / spawn failure → unknown visibility. needs_confirm() fails
         # CLOSED on None (it still prompts), so this never weakens the gate.

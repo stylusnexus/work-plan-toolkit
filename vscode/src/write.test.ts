@@ -794,6 +794,21 @@ describe("executeWrite — needs_confirm → cancel", () => {
   });
 });
 
+describe("executeWrite — confirmed re-run asks again (#616)", () => {
+  test("a second needs_confirm after confirming is not reported as written", async () => {
+    const action: WriteAction = { kind: "pushTrack", track: "t", repoKey: "demo" };
+    const gate = JSON.stringify({ needs_confirm: true, reason: "r", token: "tok" });
+    const { run } = recordingRunner([
+      { code: 0, stdout: gate, stderr: "" },
+      { code: 0, stdout: gate, stderr: "" },
+    ]);
+    await assert.rejects(
+      executeWrite(run, action, alwaysConfirm("writeAnyway")),
+      (err: unknown) => err instanceof CliError && /nothing was applied/.test(err.message),
+    );
+  });
+});
+
 // ---------------------------------------------------------------------------
 // executeWrite — missing/fallback reason and token
 // ---------------------------------------------------------------------------

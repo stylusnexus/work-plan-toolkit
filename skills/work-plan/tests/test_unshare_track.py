@@ -39,17 +39,21 @@ class UnshareTrackTest(unittest.TestCase):
         cfg = {"notes_root": str(notes), "repos": {"demo": entry}}
         return notes, shared, cfg
 
-    def _drive(self, cfg, tracks, shared, args, commit_sha="abc123", push_rc=0):
+    def _drive(self, cfg, tracks, shared, args, commit_sha="abc123", push_rc=0,
+               dest=("o/r", None, None)):
         proc = SimpleNamespace(returncode=push_rc, stderr="")
         with mock.patch("commands.unshare_track.load_config", return_value=cfg), \
              mock.patch("commands.unshare_track.discover_tracks", return_value=tracks), \
              mock.patch("commands.unshare_track.find_track_by_name",
                         side_effect=lambda n, ts, repo=None: next(
                             (t for t in ts if t.name == n), None)), \
+             mock.patch("commands.unshare_track.pw.outgoing_commits", return_value=("tip0", [])), \
+             mock.patch("commands.unshare_track.pw.resolve_push_destination",
+                        return_value=dest), \
              mock.patch("commands.unshare_track.pw.shared_tier_dir", return_value=shared), \
              mock.patch("commands.unshare_track.pw.commit_shared_tier",
                         return_value=commit_sha) as mcommit, \
-             mock.patch("commands.unshare_track.pw.push_plan_branch",
+             mock.patch("commands.unshare_track.pw.push_commit",
                         return_value=proc) as mpush:
             out, err = io.StringIO(), io.StringIO()
             with redirect_stdout(out), redirect_stderr(err):
@@ -70,6 +74,39 @@ class UnshareTrackTest(unittest.TestCase):
             self.assertIn("body", body)                  # content preserved
             self.assertIn("# keep me", dest.read_text())  # YAML comment kept
             self.assertEqual(mcommit.call_args[0][2], [".work-plan/feat.md"])
+            mpush.assert_called_once()
+
+    def test_destination_mismatch_stops_without_push_or_mutation(self):
+        with tempfile.TemporaryDirectory() as d:
+            notes, shared, cfg = self._setup(d)
+            t = _track(shared, "feat")
+            rc, out, err, mcommit, mpush = self._drive(
+                cfg, [t], shared, ["feat"],
+                dest=(None, "'origin' pushes to x/y, but this repo is configured as o/r", None))
+            self.assertEqual(rc, 1)
+            self.assertIn("pushes to x/y", err)
+            mpush.assert_not_called()
+            mcommit.assert_not_called()
+            self.assertTrue((shared / "feat.md").exists())
+
+    def test_alias_url_needs_approval_then_token_pushes(self):
+        import json
+        url = "git@github-work:o/r.git"
+        with tempfile.TemporaryDirectory() as d:
+            notes, shared, cfg = self._setup(d)
+            t = _track(shared, "feat")
+            rc, out, err, mcommit, mpush = self._drive(
+                cfg, [t], shared, ["feat"], dest=(None, None, url))
+            gate = json.loads(out)
+            self.assertTrue(gate["needs_confirm"])
+            self.assertEqual(gate["destination"], url)
+            mpush.assert_not_called()
+            mcommit.assert_not_called()
+            self.assertTrue((shared / "feat.md").exists())
+            tok = gate["token"]
+            rc, out, err, mcommit, mpush = self._drive(
+                cfg, [t], shared, ["feat", f"--confirm={tok}"], dest=(None, None, url))
+            self.assertEqual(rc, 0, out + err)
             mpush.assert_called_once()
 
     def test_no_push_keeps_local(self):
