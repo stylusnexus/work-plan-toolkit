@@ -123,6 +123,12 @@ class ExportBudgetTest(unittest.TestCase):
         self.assertFalse(out["github_rate_limit"]["skipped"])
         mocks[0].assert_called_once()
 
+    def test_threshold_is_250(self):
+        self.assertEqual(rate_limit.LOW_BUDGET_THRESHOLD, 250)
+        rc, out, mocks = self._run({"remaining": 249, "limit": 5000, "reset_epoch": 1})
+        self.assertTrue(out["github_rate_limit"]["skipped"])
+        mocks[0].assert_not_called()
+
     def test_healthy_budget_exports_as_before_with_budget_field(self):
         rc, out, mocks = self._run({"remaining": 4000, "limit": 5000, "reset_epoch": 1796158368})
         self.assertEqual(rc, 0)

@@ -13,11 +13,11 @@ from typing import Optional
 
 GH_TIMEOUT = 30
 
-# A full export measured ~840 GraphQL points on a 10-repo setup. Skip the GitHub
-# phases when fewer than ~1.2x that remain: a normal export still goes through
-# with headroom, but one that would likely exhaust the budget mid-run (and then
-# burst per-issue fallback calls) is stopped up front.
-LOW_BUDGET_THRESHOLD = 1000
+# A full export measures ~34-55 GraphQL points (about 59 gh calls) after #631.
+# Skip the GitHub phases when fewer than 250 remain: that is about 5 exports of
+# headroom, so a normal export goes through, but one that would likely exhaust
+# the budget mid-run (and then burst per-issue fallback calls) is stopped up front.
+LOW_BUDGET_THRESHOLD = 250
 
 # What gh actually prints (verified against a live exhausted budget):
 #   GraphQL: API rate limit already exceeded for user ID 123.
