@@ -6,6 +6,24 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.02+34ae98a — 2026-12-02 (#637)
+
+feat: cheaper GitHub refreshes and safer track files
+
+### Faster, cheaper GitHub refreshes
+- A full refresh now costs about 50 GitHub requests instead of 500–1,000, with no per-issue fallback bursts (#631).
+- Background refreshes merge instead of piling up (#628).
+- Refreshes pause when the GitHub budget drops below 250 and the viewer keeps the issue data it has (#630).
+
+### Safer track files and pushes
+- Closing, renaming and archiving refuse symlinked paths and never overwrite an existing archive file (#623, #624).
+- Pushing a track to a public repo needs approval bound to the exact destination, and pushes that would include other pending commits need explicit approval (#625, #626).
+
+### Release
+- VS Code extension 0.25.0, npm CLI, and the agent-plugins repin follow.
+
+Refs #635
+
 ## 2026.11.26+2a3369f — 2026-11-26 (#613)
 
 fix(vscode): name every item in the issue chain
