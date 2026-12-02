@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import type { PlanDoc } from "./model.ts";
 import { planStatus, CliError } from "./cli.ts";
 import type { CliRunner } from "./cli.ts";
+import { planDocTooltipMarkdown, unregisteredRepoTooltipMarkdown } from "./tooltipMarkdown.ts";
 import { planBucket, planDescription, isStalledForDisplay, isArchivable, BUCKET_META, BUCKET_RANK } from "./planModel.ts";
 
 // Coalesce a burst of git events (a rebase rewrites many refs) into one re-scan
@@ -239,11 +240,7 @@ export class PlansProvider implements vscode.TreeDataProvider<PlanNode> {
       item.iconPath = new vscode.ThemeIcon("circle-slash", new vscode.ThemeColor("disabledForeground"));
       item.description = "not registered";
       const tip = new vscode.MarkdownString(undefined, true);
-      tip.appendMarkdown(
-        `\`${node.slug}\` has tracks but **no registered local clone**, so the Plans ` +
-        `view can't scan its plans. Click to **Add Repo** — register a checkout path ` +
-        `and it becomes a scannable repo here.`,
-      );
+      tip.appendMarkdown(unregisteredRepoTooltipMarkdown(node.slug));
       item.tooltip = tip;
       item.command = {
         command: "workPlan.addRepo",
@@ -313,28 +310,23 @@ export class PlansProvider implements vscode.TreeDataProvider<PlanNode> {
     // Tooltip (MarkdownString with supportThemeIcons) — rel, the verdict line,
     // the phase/file rollup, and any unchecked items.
     const tip = new vscode.MarkdownString(undefined, true);
-    tip.appendMarkdown(`\`${doc.rel}\`\n\n`);
     // Lead with the plain verdict label + its themed codicon (#348) so the hover
     // decodes the row icon; keep the raw CLI verdict after it for precision.
-    tip.appendMarkdown(`$(${meta.icon}) **${meta.label}** · _${doc.verdict}_ — ${doc.rationale}\n\n`);
-    tip.appendMarkdown(
-      `Phases ${doc.checkboxes_done}/${doc.checkboxes_total} · ` +
-      `Files ${doc.files_present}/${doc.files_declared}`,
-    );
-    if (doc.unchecked_items.length > 0) {
-      tip.appendMarkdown(`\n\n**Unchecked:**\n`);
-      for (const u of doc.unchecked_items) {
-        tip.appendMarkdown(`- ${u}\n`);
-      }
-    }
-    // Off-tree declared paths (#286) — name them so a typo/misfile is obvious;
-    // these resolve outside the repo and can never satisfy the manifest.
-    if (doc.offtree_paths && doc.offtree_paths.length > 0) {
-      tip.appendMarkdown(`\n\n**⚠ Off-tree declared paths** (resolve outside this repo):\n`);
-      for (const p of doc.offtree_paths) {
-        tip.appendMarkdown(`- \`${p}\`\n`);
-      }
-    }
+    // Off-tree declared paths (#286) are named so a typo/misfile is obvious.
+    // Plan text and paths are untrusted; the builder escapes them.
+    tip.appendMarkdown(planDocTooltipMarkdown({
+      rel: doc.rel,
+      icon: meta.icon,
+      label: meta.label,
+      verdict: doc.verdict,
+      rationale: doc.rationale,
+      checkboxesDone: doc.checkboxes_done,
+      checkboxesTotal: doc.checkboxes_total,
+      filesPresent: doc.files_present,
+      filesDeclared: doc.files_declared,
+      uncheckedItems: doc.unchecked_items,
+      offtreePaths: doc.offtree_paths,
+    }));
     item.tooltip = tip;
 
     item.command = {

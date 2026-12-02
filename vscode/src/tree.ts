@@ -12,6 +12,7 @@ import type { StaleOpts } from "./recency.ts";
 import type { LensSource } from "./autofocus.ts";
 import type { AuthState } from "./cli.ts";
 import { SingleFlight } from "./singleFlight.ts";
+import { suggestedIssueTooltipMarkdown, tierDupTooltipMarkdown, trackTooltipMarkdown } from "./tooltipMarkdown.ts";
 import { fitsSizeCap, makeSnapshot, readSnapshot, shouldPersist } from "./authCache.ts";
 import type { SnapshotStore } from "./authCache.ts";
 import { keepLastGoodIssues, pausedUntilMs } from "./rateLimit.ts";
@@ -723,18 +724,8 @@ export class WorkPlanTreeProvider
       new vscode.ThemeColor("list.warningForeground"),
     );
     item.contextValue = "workPlanTierDupWarning";
-    const diverged = node.count - node.safeCount;
     const md = new vscode.MarkdownString(undefined, true);
-    md.appendMarkdown(
-      `$(warning) **${node.count} track${node.count === 1 ? "" : "s"} ` +
-      `exist in both the shared and private tier.**\n\n` +
-      `Private copies left behind after a track was promoted to the shared ` +
-      `\`.work-plan/\` tier. The CLI uses the shared copy; the private orphan is ignored.\n\n` +
-      `- ${node.safeCount} safe to remove automatically (private issues ⊆ shared)\n` +
-      `- ${diverged} diverged — need manual review\n\n` +
-      `Resolve from a terminal:\n\n\`/work-plan ${cmd}\`\n\n` +
-      `(dry-run report; add \`--apply\` to remove the safe ones)`,
-    );
+    md.appendMarkdown(tierDupTooltipMarkdown({ count: node.count, safeCount: node.safeCount, cmd }));
     item.tooltip = md;
     return item;
   }
@@ -803,30 +794,25 @@ export class WorkPlanTreeProvider
     item.contextValue = node.track.archived ? "workPlanTrackArchived" : "workPlanTrack";
     // MarkdownString (supportThemeIcons) so the $(icon) glyphs render in the tooltip.
     const tip = new vscode.MarkdownString(undefined, true);
-    tip.appendMarkdown(`**${node.name}** — ${node.status} · ${node.open} owned open\n\n`);
     const reference = node.track.reference_rollup;
     const referenceOpen = reference?.open ?? 0;
     const referenceTotal = referenceOpen + (reference?.closed ?? 0);
-    if (referenceTotal > 0) {
-      tip.appendMarkdown(`${referenceOpen} of ${referenceTotal} referenced issues are open — owned by other tracks and excluded from this track’s status and progress.\n\n`);
-    }
-    tip.appendMarkdown(badge.tooltipMarkdown);
-    if (node.track.cleanup_candidate) {
-      const reason = node.track.cleanup_reason;
-      tip.appendMarkdown(`\n\n🧹 Cleanup candidate${reason ? ` — ${reason}` : ""}`);
-    }
-    const activity = describeActivity(node.track, Date.now());
-    if (activity) {
-      const stale = isStaleTrack(node.track, this._staleDays, Date.now());
-      tip.appendMarkdown(`\n\n🕒 ${activity.charAt(0).toUpperCase()}${activity.slice(1)}${stale ? " — stale" : ""}`);
-    }
-    const nextUp = node.track.next_up;
-    if (nextUp && nextUp.length) {
-      tip.appendMarkdown(`\n\n📍 Next up: ${nextUp.map((n) => `#${n}`).join(", ")}`);
-    }
     // The context menu is the only place the track's actions live, and menu
-    // entries can't carry hover text — so teach the interaction model here.
-    tip.appendMarkdown(`\n\n_Left-click: open panel · Right-click: actions & refresh_`);
+    // entries can't carry hover text — so the tooltip teaches the interaction model.
+    // Untrusted values (name, status, cleanup reason) are escaped by the builder.
+    tip.appendMarkdown(trackTooltipMarkdown({
+      name: node.name,
+      status: node.status,
+      open: node.open,
+      referenceOpen,
+      referenceTotal,
+      badgeMarkdown: badge.tooltipMarkdown,
+      cleanupCandidate: !!node.track.cleanup_candidate,
+      cleanupReason: node.track.cleanup_reason,
+      activity: describeActivity(node.track, Date.now()),
+      stale: isStaleTrack(node.track, this._staleDays, Date.now()),
+      nextUp: node.track.next_up ?? [],
+    }));
     item.tooltip = tip;
 
     item.command = {
@@ -976,15 +962,15 @@ export class WorkPlanTreeProvider
 
     const pct = Math.round(node.confidence * 100);
     const tip = new vscode.MarkdownString(undefined, true);
-    tip.appendMarkdown(`**#${node.issue.number}** ${node.issue.title}\n\n`);
-    tip.appendMarkdown(`$(lightbulb) Suggested track: **${node.suggestedTrack}**\n\n`);
-    if (node.runnerUp) {
-      tip.appendMarkdown(`Runner-up: ${node.runnerUp}\n\n`);
-    }
-    tip.appendMarkdown(
-      `Confidence: ${pct}% · margin: ${node.margin === "clear" ? "clear" : "narrow (needs review)"}\n\n`,
-    );
-    if (rationale) tip.appendMarkdown(`_${rationale}_`);
+    tip.appendMarkdown(suggestedIssueTooltipMarkdown({
+      number: node.issue.number,
+      title: node.issue.title,
+      suggestedTrack: node.suggestedTrack,
+      runnerUp: node.runnerUp,
+      confidencePct: pct,
+      margin: node.margin,
+      rationale,
+    }));
     item.tooltip = tip;
 
     // A "Suggested" (one-click) issue opens the accept QuickPick on click; a
