@@ -10,7 +10,9 @@ Read-only. Never writes anything. The viewer passes the track's current issue
 numbers via --exclude so already-slotted issues are filtered out here.
 """
 import json
+import sys
 
+from lib import rate_limit
 from lib.github_state import fetch_open_issues
 from lib.export_model import normalize_issue
 from lib.prompts import parse_flags
@@ -30,7 +32,22 @@ def run(args: list[str]) -> int:
     # non-zero exit, malformed JSON) so that's distinguishable from a genuine
     # zero-open-issues answer — surface it as a real error rather than an
     # empty pick-list.
+    rate_limit.reset_seen()
     rows = fetch_open_issues(repo)
+    if rows is None and rate_limit.rate_limit_seen():
+        # Out of GitHub budget (#630): say so in plain words, with the reset time
+        # when the free REST read can supply it. Same exit code as other failures.
+        budget = rate_limit.read_graphql_budget()
+        reset = budget["reset_epoch"] if budget else None
+        message = rate_limit.format_message(reset)
+        print(message, file=sys.stderr)
+        print(json.dumps({
+            "repo": repo, "issues": [],
+            "error": message,
+            "rate_limited": True,
+            "reset_epoch": reset,
+        }, indent=2))
+        return 1
     if rows is None:
         print(json.dumps({
             "repo": repo, "issues": [],

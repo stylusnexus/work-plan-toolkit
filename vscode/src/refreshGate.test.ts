@@ -13,6 +13,21 @@ function makeGate(start = 1_000_000) {
 }
 
 describe("BackgroundRefreshGate.decide", () => {
+  test("skips every background source while GitHub's rate limit is paused (#630)", () => {
+    const { clock, gate } = makeGate();
+    const until = clock.t + 60_000;
+    for (const src of ["timer", "watcher", "catchup"] as const) {
+      assert.deepEqual(gate.decide(src, true, null, until), { action: "skip-rate-limited" });
+    }
+  });
+
+  test("runs again once the reset time passes (#630)", () => {
+    const { clock, gate } = makeGate();
+    const until = clock.t + 60_000;
+    clock.t = until;
+    assert.deepEqual(gate.decide("timer", true, null, until), { action: "run" });
+  });
+
   test("runs when nothing recent happened", () => {
     const { gate } = makeGate();
     assert.deepEqual(gate.decide("timer", true, null), { action: "run" });

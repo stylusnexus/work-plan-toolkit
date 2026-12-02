@@ -6,6 +6,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import Iterable, Optional
 
+from lib import rate_limit
 from lib.in_progress import IN_PROGRESS_LABEL
 
 PRIORITY_LABELS = ("priority/P0", "priority/P1", "priority/P2", "priority/P3")
@@ -581,7 +582,10 @@ def fetch_open_issues(repo: str, limit: int = 1000) -> Optional[list[dict]]:
              "--limit", str(limit)])
     except Exception:
         return None
-    if proc.returncode != 0 or not proc.stdout.strip():
+    if proc.returncode != 0:
+        rate_limit.note_gh_failure((proc.stderr or "") + (proc.stdout or ""))
+        return None
+    if not proc.stdout.strip():
         return None
     try:
         return json.loads(proc.stdout)

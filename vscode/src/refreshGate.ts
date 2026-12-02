@@ -17,7 +17,8 @@ export type BackgroundDecision =
   | { action: "run" }
   | { action: "defer"; retryInMs: number }
   | { action: "drop-write" }
-  | { action: "skip-inactive" };
+  | { action: "skip-inactive" }
+  | { action: "skip-rate-limited" };
 
 export class BackgroundRefreshGate {
   private _lastWriteAt = -Infinity;
@@ -42,12 +43,20 @@ export class BackgroundRefreshGate {
   /**
    * @param active whether the window is focused and a Work Plan view is visible
    * @param lastExportDoneAt epoch ms the last export finished, or null
+   * @param pausedUntil epoch ms GitHub's rate limit resets, or null (#630)
    */
   decide(
     source: BackgroundSource,
     active: boolean,
     lastExportDoneAt: number | null,
+    pausedUntil: number | null = null,
   ): BackgroundDecision {
+    // Low GitHub budget (#630): no background export until the reset passes.
+    // Manual refreshes never consult the gate. The resume timer in extension.ts
+    // fires a catch-up once the reset passes.
+    if (pausedUntil !== null && this._now() < pausedUntil) {
+      return { action: "skip-rate-limited" };
+    }
     if (!active) {
       this._catchUp = true;
       return { action: "skip-inactive" };

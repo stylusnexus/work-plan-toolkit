@@ -11,6 +11,7 @@ import {
 import type { NotesVcsStatus, AuthState, DoctorFinding } from "./cli.ts";
 import { SNAPSHOT_KEY } from "./authCache.ts";
 import { BackgroundRefreshGate } from "./refreshGate.ts";
+import { pausedNote } from "./rateLimit.ts";
 import type { Snapshot, SnapshotStore } from "./authCache.ts";
 import { buildDoctorStatus, diagnosticsToast, formatDiagnostics } from "./doctor.ts";
 import { pickAutoFocusSlug } from "./autofocus.ts";
@@ -98,6 +99,14 @@ export function activate(context: vscode.ExtensionContext): void {
       describeView(provider.activeLens, provider.activeSort) || undefined;
   };
   context.subscriptions.push(provider.onDidChangeTreeData(syncViewDescription));
+
+  // Low GitHub budget (#630): say so in plain words under the view title while
+  // issue data is paused; cleared once a later export no longer reports it.
+  const syncRateLimitNote = (): void => {
+    const until = provider.rateLimitPausedUntil;
+    treeView.message = until === null ? undefined : pausedNote(until);
+  };
+  context.subscriptions.push(provider.onDidChangeTreeData(syncRateLimitNote));
 
   // Activity-bar badge (#215): blocked-track count (the loud signal), falling
   // back to total open issues, cleared at zero. Recomputed on every tree change
@@ -4274,7 +4283,9 @@ export function activate(context: vscode.ExtensionContext): void {
   let deferredRefreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   const requestBackgroundRefresh = (source: "timer" | "watcher" | "catchup"): void => {
-    const d = refreshGate.decide(source, isBackgroundActive(), provider.lastRefreshFinishedAt);
+    const d = refreshGate.decide(
+      source, isBackgroundActive(), provider.lastRefreshFinishedAt, provider.rateLimitPausedUntil,
+    );
     if (d.action === "defer") {
       // The timer's next tick is further out than the gap; only watcher/catch-up
       // events (which have no next tick) need a retry — one timer, coalesced.
@@ -4299,7 +4310,22 @@ export function activate(context: vscode.ExtensionContext): void {
     });
   };
 
+  // Resume after a rate-limit pause (#630): one timer, armed whenever the tree
+  // reports a pause, fires a catch-up refresh just after the reset time.
+  let rateLimitResumeTimer: ReturnType<typeof setTimeout> | undefined;
+  const armRateLimitResume = (): void => {
+    const until = provider.rateLimitPausedUntil;
+    if (until === null || rateLimitResumeTimer) return;
+    rateLimitResumeTimer = setTimeout(() => {
+      rateLimitResumeTimer = undefined;
+      requestBackgroundRefresh("catchup");
+      armRateLimitResume(); // a later reset may still be pending
+    }, Math.max(0, until - Date.now()) + 1_000);
+  };
+
   context.subscriptions.push(
+    provider.onDidChangeTreeData(armRateLimitResume),
+    { dispose: () => { if (rateLimitResumeTimer) clearTimeout(rateLimitResumeTimer); } },
     vscode.window.onDidChangeWindowState(() => {
       if (refreshGate.takeCatchUp(isBackgroundActive())) requestBackgroundRefresh("catchup");
     }),
