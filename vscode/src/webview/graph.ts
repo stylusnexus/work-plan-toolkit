@@ -16,6 +16,7 @@ import {
 } from "../model.ts";
 import { statusCategory } from "../treeModel.ts";
 import { isStateShown, type IssueStates } from "./stateFilter.ts";
+import { safeInt } from "./safeInt.ts";
 
 // ---------------------------------------------------------------------------
 // Public surface
@@ -204,7 +205,7 @@ function _toMermaidFull(
     const { number: num } = ref;
     const id = iids.get(key)!;
     const title = titleIndex.get(key);
-    const label = title !== undefined ? `#${num} ${mermaidLabel(title)}` : `#${num}`;
+    const label = title !== undefined ? `#${safeInt(num)} ${mermaidLabel(title)}` : `#${safeInt(num)}`;
     lines.push(`  ${id}(["${label}"])`);
   }
 
@@ -228,7 +229,7 @@ function _toMermaidFull(
       const ownerKey = issueOwner.get(key);
       if (ownerKey !== undefined && ownerKey !== currentTrackKey) {
         const ownerId = tids.get(ownerKey)!;
-        lines.push(`  ${ownerId} -->|owns #${num}| ${tid}`);
+        lines.push(`  ${ownerId} -->|owns #${safeInt(num)}| ${tid}`);
       }
     }
 
@@ -376,7 +377,7 @@ function _toMermaidFocused(exp: Export, t: Track, dark: boolean, states: IssueSt
     const { number: num } = ref;
     const id = iids.get(key)!;
     const title = titleIndex.get(key);
-    const label = title !== undefined ? `#${num} ${mermaidLabel(title)}` : `#${num}`;
+    const label = title !== undefined ? `#${safeInt(num)} ${mermaidLabel(title)}` : `#${safeInt(num)}`;
     lines.push(`  ${id}(["${label}"])`);
   }
 
@@ -394,7 +395,7 @@ function _toMermaidFocused(exp: Export, t: Track, dark: boolean, states: IssueSt
     const ownerKey = issueOwner.get(key);
     if (ownerKey !== undefined && ownerKey !== selectedTrackKey) {
       const ownerId = tids.get(ownerKey)!;
-      lines.push(`  ${ownerId} -->|owns #${num}| ${tid}`);
+      lines.push(`  ${ownerId} -->|owns #${safeInt(num)}| ${tid}`);
     }
   }
 
@@ -513,7 +514,7 @@ function buildIssueIds(refs: Iterable<IssueRef>): Map<IssueKey, string> {
   const map = new Map<IssueKey, string>();
   const allocator = createIdAllocator();
   for (const ref of refs) {
-    map.set(ref.key, claimNodeId(`i_${ref.number}`, allocator));
+    map.set(ref.key, claimNodeId(`i_${safeInt(ref.number)}`, allocator));
   }
   return map;
 }

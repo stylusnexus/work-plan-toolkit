@@ -21,6 +21,7 @@ import type { CritIssueNode, CriticalPathModel } from "./criticalPath.ts";
 import { classDefLines, mermaidLabel } from "./graph.ts";
 import type { GraphMode } from "./messages.ts";
 import type { IssueStates } from "./stateFilter.ts";
+import { safeInt } from "./safeInt.ts";
 
 /** Owner filter value for issues nobody is assigned to (#554). */
 export const UNASSIGNED = "__unassigned__";
@@ -379,7 +380,7 @@ export function renderCriticalPath(
 
   // Ids: derived from numbers / indexes only, never from free text.
   const ids = new Map<string, string>();
-  for (const i of model.issues) ids.set(i.id, `i_${i.number}`);
+  for (const i of model.issues) ids.set(i.id, `i_${safeInt(i.number)}`);
   model.outside.forEach((o, k) => ids.set(o.id, `o_${k}`));
   model.connectors.forEach((c, k) => ids.set(c.id, `k_${k}`));
   model.stubs.forEach((s, k) => ids.set(`done:${s.target}`, `s_${k}`));
@@ -465,7 +466,7 @@ export function renderCriticalPath(
       ...(i.milestone === null ? [] : [i.milestone]),
     ];
     const chipLine = meta.length ? `${chip} · ${text(meta.join(" · "))}` : chip;
-    return `${head}${st === "blocked" ? " ⛔" : st === "waiting" ? " ⏳" : ""} · #${i.number} ${text(shorten(i.title))}<br/>▪ ${chipLine}`;
+    return `${head}${st === "blocked" ? " ⛔" : st === "waiting" ? " ⏳" : ""} · #${safeInt(i.number)} ${text(shorten(i.title))}<br/>▪ ${chipLine}`;
   };
   for (const m of drawnIssues) lines.push(`  ${ids.get(m.id)}["${label(m)}"]`);
   const summaryLabel = `${plural(hiddenCount, "startable issue", "startable issues")} with no links (hidden)`;
@@ -474,7 +475,7 @@ export function renderCriticalPath(
   }
   model.outside.forEach(o => lines.push(`  ${ids.get(o.id)}["${text(o.label)}"]`));
   model.connectors.forEach(c => lines.push(`  ${ids.get(c.id)}(["track ${text(c.dependencyTrack)} done"])`));
-  model.stubs.forEach(s => lines.push(`  ${ids.get(`done:${s.target}`)}(["✓ ${s.count} done that blocked this"])`));
+  model.stubs.forEach(s => lines.push(`  ${ids.get(`done:${s.target}`)}(["✓ ${safeInt(s.count)} done that blocked this"])`));
 
   const outsideIds = new Set(model.outside.map(o => o.id));
   let edgeCount = 0;
@@ -531,7 +532,7 @@ export function renderCriticalPath(
     for (const m of drawnIssues) {
       const track = `${m.trackName}${m.isRef ? " (ref)" : ""}${m.trackBlocked ? " ⛔" : ""}`;
       const state = m.state === "closed" ? "closed" : m.inProgress ? "open, in progress" : "open";
-      nodeTitles[ids.get(m.id)!] = `#${m.number} ${m.title}\nTrack: ${track}\nState: ${state}` +
+      nodeTitles[ids.get(m.id)!] = `#${safeInt(m.number)} ${m.title}\nTrack: ${track}\nState: ${state}` +
         `\nOwner: ${m.assignee}\nMilestone: ${m.milestone ?? "none"}\nWork: ${STATUS_LABELS[workStatus(m)].toLowerCase()}`;
     }
   }

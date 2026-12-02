@@ -19,6 +19,7 @@ import { DETAIL_ISSUE_CAP } from "./detail.ts";
 import { computeTableView } from "./tableView.ts";
 import { setupIssueTable } from "./tableController.ts";
 import type { Rollup, RollupRow } from "./rollup.ts";
+import { safeInt } from "./safeInt.ts";
 
 /** Critical-path view state and pre-built (unescaped) strings from the host. */
 export interface CriticalViewOptions {
@@ -1347,11 +1348,11 @@ function renderRollup(r: Rollup | undefined): string {
   };
   const issues = (list: { number: number; title: string; blocks?: number }[], none: string): string =>
     list.length === 0 ? none : `<ul class="crit-rollup-list" role="list">${list.map((i) =>
-      `<li>#${i.number} <span title="${esc(i.title)}">${esc(short(i.title))}</span>${
-        i.blocks === undefined ? "" : `, blocks ${i.blocks} ${i.blocks === 1 ? "issue" : "issues"}`}</li>`).join("")}</ul>`;
+      `<li>#${safeInt(i.number)} <span title="${esc(i.title)}">${esc(short(i.title))}</span>${
+        i.blocks === undefined ? "" : `, blocks ${safeInt(i.blocks)} ${i.blocks === 1 ? "issue" : "issues"}`}</li>`).join("")}</ul>`;
   // A count: muted at zero, bold with its glyph otherwise (the glyph, not the colour, carries meaning).
   const num = (n: number, cls: string, glyph = ""): string =>
-    `<td class="crit-num ${n === 0 ? "crit-zero" : cls}">${n === 0 || !glyph ? "" : `${glyph} `}${n}</td>`;
+    `<td class="crit-num ${n === 0 ? "crit-zero" : cls}">${n === 0 || !glyph ? "" : `${glyph} `}${safeInt(n)}</td>`;
   const table = (id: string, title: string, rows: RollupRow[]): string => {
     if (rows.length === 0) return "";
     const body = rows.map((row) => {
@@ -1361,8 +1362,8 @@ function renderRollup(r: Rollup | undefined): string {
         : issues(row.next, row.startable === 0 && row.inProgress > 0 ? "Nothing to start; all in progress" : "None");
       return `<tr>
         <th scope="row">${esc(row.label)}</th>
-        <td><div class="progress" aria-hidden="true"><div class="progress-fill" style="width:${pct}%"></div></div>
-          <span>${row.closed} of ${total} done (${pct}%)</span></td>
+        <td><div class="progress" aria-hidden="true"><div class="progress-fill" style="width:${safeInt(pct)}%"></div></div>
+          <span>${safeInt(row.closed)} of ${safeInt(total)} done (${safeInt(pct)}%)</span></td>
         ${num(row.startable, "")}${num(row.inProgress, "")}${num(row.waiting, "crit-waiting", "⏳")}${num(row.blocked, "crit-stuck", "⛔")}
         <td>${next}</td><td>${issues(row.gating, "None")}</td>
       </tr>`;
@@ -1381,8 +1382,8 @@ function renderRollup(r: Rollup | undefined): string {
   const sum = (f: (x: RollupRow) => number): number => rows.reduce((n, x) => n + f(x), 0);
   const done = sum((x) => x.closed), total = done + sum((x) => x.open);
   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-  const headline = `${done} of ${total} done (${pct}%), ${sum((x) => x.startable)} ready, ` +
-    `${sum((x) => x.waiting)} waiting, ${sum((x) => x.blocked)} stuck`;
+  const headline = `${safeInt(done)} of ${safeInt(total)} done (${safeInt(pct)}%), ${safeInt(sum((x) => x.startable))} ready, ` +
+    `${safeInt(sum((x) => x.waiting))} waiting, ${safeInt(sum((x) => x.blocked))} stuck`;
   return `<details class="crit-rollup"${r.tracks.length + r.milestones.length > 2 ? " open" : ""}>
     <summary>Progress by track and milestone: ${esc(headline)}</summary>
     ${table("rollup-by-track", "By track", r.tracks)}${table("rollup-by-milestone", "By milestone", r.milestones)}
@@ -1432,7 +1433,7 @@ function renderCriticalPanel(c: CriticalViewOptions, statusDisabled: boolean): s
       <button type="button" id="work-plan-focus-issue" class="graph-ctl">Focus on an issue…</button>
       <button type="button" id="work-plan-clear-focus" class="graph-ctl">Clear focus</button>
       ${c.focusIssueLabel ? `<span class="crit-focus-label">Focused: ${esc(c.focusIssueLabel)}</span>` : ""}
-      <label><input type="checkbox" id="work-plan-show-unlinked"${c.showUnlinked ? " checked" : ""}> Show unlinked issues (${c.unlinkedCount})</label>
+      <label><input type="checkbox" id="work-plan-show-unlinked"${c.showUnlinked ? " checked" : ""}> Show unlinked issues (${safeInt(c.unlinkedCount)})</label>
     </div>
     <div class="crit-note">Numbers = steps from startable, not priority.</div>
     ${note("crit-banner", c.banner)}
