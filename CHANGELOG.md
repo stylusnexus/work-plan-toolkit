@@ -6,6 +6,26 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.02+4a3da7f — 2026-12-02 (#642)
+
+fix(viewer): harden displayed data and actions
+
+### Fixed
+
+- **Safer handling of issue, track and plan data in the viewer (#641).** Text and numbers shown in hovers and views are escaped or checked before display, Next Up entries must be valid issue numbers at export and when the viewer reads them, and the viewer ignores actions from a view that has been replaced.
+
+### Changed
+
+- **Architecture docs refreshed (#639).** New diagrams for the system, components, refresh flow and write/push flow, plus updated usage examples.
+
+### Release
+
+- VS Code extension 0.25.1. The matching CLI patch publishes to npm separately.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjarz9EdrW1ev6BxvnAAQ
+
 ## 2026.12.02+34ae98a — 2026-12-02 (#637)
 
 feat: cheaper GitHub refreshes and safer track files
