@@ -201,6 +201,16 @@ export function normalizeExportIssue(raw: Omit<Issue, "blocked_by" | "blocking">
 }
 
 /**
+ * Keeps only positive safe-integer issue numbers from a raw `next_up` value.
+ * The list comes from hand-edited frontmatter, so a non-list or any
+ * non-number entry is dropped before the viewer renders or acts on it.
+ */
+export function sanitizeNextUp(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((n): n is number => Number.isSafeInteger(n) && (n as number) > 0);
+}
+
+/**
  * Runs `work-plan export --json` and returns the parsed Export object.
  * Throws CliError on non-zero exit or unparseable output.
  */
@@ -236,6 +246,7 @@ export async function exportJson(run: CliRunner, includeArchived = false): Promi
   const exp = parsed as Export;
   for (const track of exp.tracks) {
     track.issues = track.issues.map(normalizeExportIssue);
+    track.next_up = sanitizeNextUp(track.next_up);
   }
   for (const bucket of exp.untracked ?? []) {
     bucket.issues = bucket.issues.map(normalizeExportIssue);

@@ -21,6 +21,7 @@ import {
   notesVcsRun,
   notesVcsUndo,
   normalizeExportIssue,
+  sanitizeNextUp,
   suggestNextUp,
   doctorScan,
   doctorReport,
@@ -1038,5 +1039,34 @@ describe("makeSpawnRunner timeout (#628)", () => {
       assert.equal(cliTimeoutMs([v]), CLI_LONG_TIMEOUT_MS, v);
     }
     assert.ok(CLI_TIMEOUT_MS >= 120_000 && CLI_LONG_TIMEOUT_MS > CLI_TIMEOUT_MS);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// next_up validation at viewer ingress
+// ---------------------------------------------------------------------------
+
+describe("sanitizeNextUp", () => {
+  const ATTACK = '1"><img src=x onerror=alert(1)><button data-inprogress="999">';
+
+  test("drops markup, strings, negatives, zero, floats, bools and huge ints", () => {
+    assert.deepEqual(
+      sanitizeNextUp([ATTACK, "2", -3, 0, 1.5, true, null, 2 ** 53, 1e30, Number.NaN, Infinity, [4], 5, 6]),
+      [5, 6],
+    );
+  });
+
+  test("returns [] for a non-list value", () => {
+    assert.deepEqual(sanitizeNextUp(ATTACK), []);
+    assert.deepEqual(sanitizeNextUp(7), []);
+    assert.deepEqual(sanitizeNextUp(undefined), []);
+  });
+
+  test("exportJson strips hostile next_up entries from the parsed export", async () => {
+    const hostile = JSON.parse(JSON.stringify(VALID_EXPORT));
+    hostile.tracks[0].next_up = [ATTACK, 101, -1, 2.5, "7"];
+    const run = fakeRunner({ code: 0, stdout: JSON.stringify(hostile), stderr: "" });
+    const result = await exportJson(run);
+    assert.deepEqual(result.tracks[0].next_up, [101]);
   });
 });

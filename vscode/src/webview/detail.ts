@@ -238,7 +238,8 @@ export function renderDetail(track: Track, opts?: { showNextUpPreset?: boolean; 
   } else {
     const steps = track.next_up.map(n => {
       const title = lookupTitle(track, n);
-      const label = title !== "" ? `#${n} ${esc(title)}` : `#${n}`;
+      const num = esc(String(n));
+      const label = title !== "" ? `#${num} ${esc(title)}` : `#${num}`;
       return `<span class="step">${label}</span>`;
     });
     parts.push(steps.join(" → "));

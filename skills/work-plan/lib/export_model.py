@@ -4,6 +4,22 @@ from lib.next_up import resolve_next_up_order, suggest_next_up
 
 SCHEMA = 1
 
+# Largest integer a JavaScript Number holds exactly; the viewer parses this JSON.
+_MAX_SAFE_INT = 2**53 - 1
+
+
+def _issue_numbers(values) -> list:
+    """Keep only positive integer issue numbers from a frontmatter list.
+
+    `next_up` is hand-edited frontmatter, so it can hold strings, floats,
+    bools or markup. Those entries are skipped rather than exported, so the
+    viewer never receives a non-number where it expects an issue number.
+    """
+    if not isinstance(values, list):
+        return []
+    return [v for v in values
+            if type(v) is int and 0 < v <= _MAX_SAFE_INT]
+
 
 def track_key(track) -> tuple[str, str]:
     """Return the canonical internal identity for a track.
@@ -187,7 +203,8 @@ def build_export(tracks, issues_by_track, visibility, now: str,
                 order=next_up_order,
             )
         else:
-            next_up = [n for n in (t.meta.get("next_up") or []) if n not in closed_nums]
+            next_up = [n for n in _issue_numbers(t.meta.get("next_up"))
+                       if n not in closed_nums]
         out["tracks"].append({
             "name": t.name,
             "repo": t.repo,

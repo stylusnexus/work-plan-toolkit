@@ -554,10 +554,12 @@ export class WorkPlanPanel {
       case "toggleInProgress": {
         // Resolve the current track's repo, then delegate to the command (#271 B4).
         // The command calls executeWrite so the public-repo confirm-token flow is reused.
+        // Only issues the current track owns: the number comes from the page.
         const track = this._currentTrack();
-        if (track?.repo) {
+        const issue = track?.issues.find(i => i.number === raw.number);
+        if (track?.repo && issue) {
           void vscode.commands.executeCommand("workPlan.toggleInProgress", {
-            repo: track.repo, number: raw.number, clear: raw.clear,
+            repo: track.repo, number: issue.number, clear: raw.clear,
           });
         }
         break;
@@ -638,6 +640,8 @@ export class WorkPlanPanel {
     const currentTrack = this._currentTrack();
     if (!exp || !currentTrack) return;
     if (!currentTrack || !currentTrack.repo) return;
+    // Only issues the current track owns: the number comes from the page.
+    if (!currentTrack.issues.some(i => i.number === issueNum)) return;
 
     // Find other active tracks in the same repo
     const others = exp.tracks.filter(
