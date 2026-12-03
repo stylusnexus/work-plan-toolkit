@@ -6,6 +6,13 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.25.2] - 2026-12-03
+
+### Fixed
+
+- **Pick lists show issue and track text as written.** Issue titles, track
+  names and milestones in pick lists can no longer draw a theme icon.
+
 ## [0.25.1] - 2026-12-02
 
 ### Fixed

@@ -8,6 +8,7 @@
 
 import type { Export, Issue, Track, TrackKey } from "../model.ts";
 import { isBlocked, trackKey } from "../model.ts";
+import { pickText } from "../quickPickText.ts";
 
 export interface CritIssueNode {
   id: string;                 // `${repo}#${number}`
@@ -60,8 +61,8 @@ export function criticalPickItems(
   opts: { showClosed: boolean },
 ): { label: string; description?: string; id: string }[] {
   return model.issues.filter(n => opts.showClosed || n.state === "open").map(n => ({
-    label: `#${n.number} ${n.title}`,
-    description: n.state === "closed" ? `${n.trackName} · closed` : n.trackName,
+    label: `#${n.number} ${pickText(n.title)}`,
+    description: pickText(n.state === "closed" ? `${n.trackName} · closed` : n.trackName),
     id: n.id,
   }));
 }
