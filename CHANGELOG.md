@@ -6,6 +6,22 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.03+56fc07e — 2026-12-03 (#650)
+
+chore(deploy): vscode extension 0.25.2
+
+### Fixed
+
+- **Pick lists show issue and track text as written (#647).** Issue titles, track names and milestones in pick lists can no longer draw a theme icon.
+
+### Release
+
+- VS Code extension 0.25.2. CLI unchanged, so npm is not republished.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjarz9EdrW1ev6BxvnAAQ
+
 ## 2026.12.02+4a3da7f — 2026-12-02 (#642)
 
 fix(viewer): harden displayed data and actions
