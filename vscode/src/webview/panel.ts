@@ -19,6 +19,7 @@ import { buildHtmlIfChanged, esc } from "./html.ts";
 import { isWebviewMessage } from "./messages.ts";
 import type { GraphMode } from "./messages.ts";
 import { computeCriticalPath, criticalPickItems } from "./criticalPath.ts";
+import { pickText } from "../quickPickText.ts";
 import { assigneeLogins, criticalClosedOnly, fitToCap, lensVisibleIssues, nextCritState, visibleTrackOrder } from "./criticalPathRender.ts";
 import type { CriticalFilter, CritEvent } from "./criticalPathRender.ts";
 import type { CriticalViewOptions } from "./html.ts";
@@ -699,8 +700,9 @@ export class WorkPlanPanel {
 
     const picked = await vscode.window.showQuickPick(
       others.map(t => ({
-        label: t.name,
-        description: `${t.status} · ${t.rollup.open} open`,
+        label: pickText(t.name),
+        trackName: t.name,
+        description: pickText(`${t.status} · ${t.rollup.open} open`),
       })),
       { placeHolder: `Move #${issueNum} to which track?` },
     );
@@ -719,7 +721,7 @@ export class WorkPlanPanel {
     await handler(
       issueNum,
       currentTrack.name,
-      picked.label,
+      picked.trackName,
       trackRepoQualifier(currentTrack),
     );
   }

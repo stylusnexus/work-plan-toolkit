@@ -25,6 +25,7 @@ import { badgeCounts, takeLocalCopy } from "./treeModel.ts";
 import { readSuggestions } from "./suggestions.ts";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
+import { pickText } from "./quickPickText.ts";
 import { WorkPlanPanel } from "./webview/panel.ts";
 import { availableLenses, describeView } from "./webview/lenses.ts";
 import { exportCarriesLabels, isLabelQuery, parseSearchQuery, searchIssues } from "./webview/search.ts";
@@ -395,7 +396,7 @@ export function activate(context: vscode.ExtensionContext): void {
             ? activeLens.kind === "status" && c.lens.status === activeLens.status
             : true);
         return {
-          label: c.label,
+          label: pickText(c.label),
           description: isActive ? "active" : undefined,
           lens: c.lens,
         };
