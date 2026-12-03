@@ -8,6 +8,7 @@
  * vscode here.
  */
 import type { Issue } from "./model.ts";
+import { pickText } from "./quickPickText.ts";
 
 /** A QuickPick row for one issue. `issueNumber` carries the pick back to the
  *  handler; label/description are what VS Code renders + filters on. */
@@ -47,7 +48,7 @@ export function buildIssuePickItems(
   });
 
   return sorted.map((i) => ({
-    label: `#${i.number}  ${i.title}`,
+    label: `#${i.number}  ${pickText(i.title)}`,
     description: issueDescription(i),
     issueNumber: i.number,
   }));
@@ -57,5 +58,5 @@ export function buildIssuePickItems(
 function issueDescription(i: Issue): string {
   const bits: string[] = [i.state];
   if (i.milestone) bits.push(i.milestone);
-  return bits.join(" · ");
+  return pickText(bits.join(" · "));
 }
