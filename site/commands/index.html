@@ -475,6 +475,12 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <p>Emit a repo&#x27;s OPEN issues as JSON ({repo, issues:[{number,title,state,assignee,milestone}]}) — the same issue shape as export. Read-only; derives live from gh. --repo takes a bare org/repo slug; --exclude drops the given issue numbers (the viewer passes a track&#x27;s current issues so already-slotted ones don&#x27;t reappear). Unlike export&#x27;s <code>untracked</code>, this includes issues tracked by OTHER tracks, since those are valid slot targets.</p>
 <p class="muted">Example: <code>/work-plan list-open-issues --repo=stylusnexus/work-plan-toolkit --exclude=87,91</code></p>
 </div>
+<div class="cmd" id="cmd-list-prs">
+<h3><code>list-prs</code></h3>
+<p class="usage"><code>work-plan list-prs --repo=&lt;key&gt; [--json]</code></p>
+<p>Emit a configured repo&#x27;s OPEN pull requests as JSON ({repo_key, repo, prs:[{number,title,url,author,is_draft,head_ref,base_ref,updated_at,review_decision,checks,mergeable,closes_issues}], total_count, truncated, error, error_kind, github_rate_limit}). Read-only; one gh GraphQL query. Holds the 50 most recently updated; truncated is true when there are more. A failed fetch exits non-zero with error_kind (config, fetch or rate_limit), never an empty success. Output is always JSON.</p>
+<p class="muted">Example: <code>/work-plan list-prs --repo=work-plan-toolkit --json</code></p>
+</div>
 <div class="cmd" id="cmd-auth-status">
 <h3><code>auth-status</code></h3>
 <p class="usage"><code>work-plan auth-status [--json]</code></p>

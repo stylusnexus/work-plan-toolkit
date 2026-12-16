@@ -164,6 +164,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 - `export --json`: Emit the viewer-ready JSON read surface (schema 1): every frontmatter'd track with repo, tier, status, visibility, blockers, next_up, an open/closed rollup, and per-issue state/assignee/milestone.
 - `list-open-issues --repo=<owner/name> [--exclude=<csv-issue-numbers>]`: Emit a repo's OPEN issues as JSON ({repo, issues:[{number,title,state,assignee,milestone}]}) — the same issue shape as export.
+- `list-prs --repo=<key> [--json]`: Emit a configured repo's OPEN pull requests as JSON, with check, review and merge status and the issues each closes. Read-only; holds the 50 most recently updated.
 - `auth-status [--json]`: Report whether gh is installed and signed in to GitHub, using a read-only gh auth status probe.
 
 ## Work Plan Viewer settings
