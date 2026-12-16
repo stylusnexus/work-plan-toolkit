@@ -31,7 +31,7 @@ import { availableLenses, describeView } from "./webview/lenses.ts";
 import { exportCarriesLabels, isLabelQuery, parseSearchQuery, searchIssues } from "./webview/search.ts";
 import { SearchPanel } from "./webview/searchPanel.ts";
 import type { TrackSort } from "./tree.ts";
-import { parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
+import { gateRunner, makeTimedSync, parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
 import { executeWrite } from "./write.ts";
 import type { ConfirmPrompt, WriteOutcome } from "./write.ts";
 import { resolveContainedFile } from "./pathSafety.ts";
@@ -47,7 +47,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const cliPath = vscode.workspace
     .getConfiguration("workPlan")
     .get<string>("cliPath", "work-plan");
-  const runner = makeSpawnRunner(cliPath);
+  // Commands wait for a running timed pull, and it skips while they run (#662).
+  const gate = gateRunner(makeSpawnRunner(cliPath));
+  const runner = gate.run;
 
   // -------------------------------------------------------------------------
   // Wire up the tree provider.
@@ -4356,6 +4358,33 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   restartAutoRefresh();
+
+  // Timed pull of the shared plan (#662). Off by default. Skipped, not queued,
+  // while the window is unfocused or no Work Plan view is visible.
+  const timedSync = makeTimedSync(gate.timed, (line) => outputChannel.appendLine(line));
+  let sharedSyncTimer: ReturnType<typeof setInterval> | undefined;
+  const restartSharedSync = (): void => {
+    clearInterval(sharedSyncTimer);
+    const intervalSecs = vscode.workspace
+      .getConfiguration("workPlan")
+      .get<number>("sharedPlanSyncInterval", 0);
+    if (intervalSecs <= 0) return;
+    sharedSyncTimer = setInterval(() => {
+      if (!isBackgroundActive()) return;
+      void timedSync(provider.rawExport?.repos ?? []).then((moved) => {
+        if (moved) requestBackgroundRefresh("catchup");
+      });
+    }, intervalSecs * 1000);
+  };
+
+  restartSharedSync();
+
+  context.subscriptions.push(
+    { dispose: () => clearInterval(sharedSyncTimer) },
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("workPlan.sharedPlanSyncInterval")) restartSharedSync();
+    }),
+  );
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {

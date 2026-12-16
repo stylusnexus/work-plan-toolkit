@@ -11,7 +11,11 @@ export type CliResult = { code: number; stdout: string; stderr: string };
 /** Per-invocation options. `cwd` targets a specific directory — used by the
  *  repo auto-focus probe (#357), which runs `which-repo` from each workspace
  *  folder. Omitted → the CLI runs in the extension host's default cwd. */
-export type CliRunOpts = { cwd?: string };
+export type CliRunOpts = {
+  cwd?: string;
+  /** Extra environment variables, added to the inherited ones. */
+  env?: Record<string, string>;
+};
 
 /** Injectable runner — real spawn in production, fake in tests. A fake that
  *  ignores `opts` (i.e. `(args) => …`) stays assignable, so existing callers and
@@ -110,7 +114,11 @@ export function makeSpawnRunner(
     return new Promise((resolve, reject) => {
       // cwd: undefined keeps spawn's default (the extension host's cwd), so
       // callers that omit opts are unaffected.
-      const child = spawn(cliPath, args, { shell: false, cwd: opts?.cwd });
+      const child = spawn(cliPath, args, {
+        shell: false,
+        cwd: opts?.cwd,
+        env: opts?.env ? { ...process.env, ...opts.env } : undefined,
+      });
       let stdout = "";
       let stderr = "";
       // A non-ENOENT spawn error (EPERM, signal abort) can emit both "error" and

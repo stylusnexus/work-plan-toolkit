@@ -958,6 +958,24 @@
           ],
           "description": "Auto-refresh interval in seconds (0 = off). Silently re-polls the CLI in the background — useful when teammates are pushing shared-track changes."
         },
+        "workPlan.sharedPlanSyncInterval": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "enum": [
+            0,
+            300,
+            900,
+            3600
+          ],
+          "enumDescriptions": [
+            "Off — use Sync Shared Plan by hand",
+            "Every 5 minutes",
+            "Every 15 minutes",
+            "Every hour"
+          ],
+          "description": "Pull teammates' shared-plan changes on a timer, in seconds (0 = off). Fast-forwards the plan branch only; never touches your code branch or unfinished plan edits. Runs while the window is focused and a Work Plan view is visible."
+        },
         "workPlan.showNextUpPreset": {
           "type": "boolean",
           "default": true,
