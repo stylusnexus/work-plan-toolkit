@@ -24,8 +24,8 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
     this._onDidChangeTreeData.fire();
   }
 
-  refresh(): void {
-    this.store.refresh();
+  refresh(repoKey?: string): void {
+    this.store.refresh(repoKey);
     this.rerender();
   }
 
@@ -66,6 +66,7 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
       // VS Code remembers expansion per id; a new id applies the focus expansion.
       item.id = `${node.repoKey}:${node.expanded}`;
       item.iconPath = new vscode.ThemeIcon("repo");
+      item.contextValue = "workPlanPrRepo";
       return item;
     }
 

@@ -117,6 +117,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "workPlan.prs.refreshRepo",
+        "title": "Refresh PRs",
+        "category": "Work Plan"
+      },
+      {
         "command": "workPlan.prs.open",
         "title": "Open",
         "category": "Work Plan"
@@ -779,6 +784,11 @@
           "group": "4_archive"
         },
         {
+          "command": "workPlan.prs.refreshRepo",
+          "when": "view == workPlan.prs && viewItem == workPlanPrRepo",
+          "group": "0_refresh@1"
+        },
+        {
           "command": "workPlan.prs.open",
           "when": "view == workPlan.prs && viewItem == workPlanPr",
           "group": "1_open@1"
@@ -918,6 +928,10 @@
         },
         {
           "command": "workPlan.dismissAllSuggestions",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.refreshRepo",
           "when": "false"
         },
         {

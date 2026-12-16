@@ -4229,6 +4229,9 @@ export function activate(context: vscode.ExtensionContext): void {
       prProvider.rerender();
     }),
     vscode.commands.registerCommand("workPlan.prs.refresh", () => prProvider.refresh()),
+    vscode.commands.registerCommand("workPlan.prs.refreshRepo", (n?: PrNode) => {
+      if (n?.kind === "repo") prProvider.refresh(n.repoKey);
+    }),
     vscode.commands.registerCommand("workPlan.prs.open", (n?: PrNode) => openOnGitHub(prNodeUrl(n))),
     vscode.commands.registerCommand("workPlan.prs.copyLink", async (n?: PrNode) => {
       const url = prNodeUrl(n);
