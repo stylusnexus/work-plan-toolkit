@@ -29,7 +29,7 @@ The viewer never talks to GitHub. It runs `work-plan export --json` and shows th
 
 1. **Viewer gate.** Timer, folder-watcher and window-focus refreshes ask `BackgroundRefreshGate` first. It skips when the window or view is hidden (and catches up once on return), waits until 10 s after the last export, drops a watcher event that is the echo of the extension's own write (within 3 s), and skips while GitHub is rate-limited. Manual and post-write refreshes go straight through. Overlapping refreshes are coalesced by `SingleFlight`.
 
-   **Repo focus.** While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export.
+   **Repo focus.** While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export. At startup, the focus stored for the workspace is applied to the saved tree before `which-repo` answers.
 2. **Budget check.** The CLI reads `gh api rate_limit` once. That REST call is free. If the budget cannot be read, the export carries on as before.
 3. **Low budget (under 250 left).** The CLI skips visibility, issue and open-issue reads, and returns tracks with no issue data plus `github_rate_limit` (`skipped: true`, with `remaining`, `limit`, `reset_epoch`, `reset_iso`).
 4. **Otherwise.** Per repo, issues come from GraphQL in chunks of 100 (`fetch_repo_issues_graphql`). Visibility and open-issue reads run in the same bounded pool. A shared semaphore keeps at most 4 `gh` processes in flight across all of it, each with a 30 s timeout.
@@ -246,7 +246,7 @@ Both are derived in the viewer from the export; the CLI adds no extra data for t
 
 *Text version:*
 
-- **Pull Requests view.** Expanding a repo runs `work-plan list-prs --repo=<key> --json`: one GraphQL query for the 50 most recently updated open pull requests. Rows are held in memory until **Refresh**. Nothing polls. While GitHub's budget is low (reported by the export or by `list-prs` itself), loaded rows stay and nothing new is fetched. A CLI without `list-prs` gives an "update work-plan" row.
+- **Pull Requests view.** Expanding a repo runs `work-plan list-prs --repo=<key> --json`: one GraphQL query for the 50 most recently updated open pull requests. A repo with nothing loaded shows a loading row at once, and the view redraws when the reply arrives. Rows are held in memory until **Refresh** (every repo) or **Refresh PRs** on a repo row (that repo). Nothing polls. While GitHub's budget is low (reported by the export or by `list-prs` itself), loaded rows stay and nothing new is fetched. A CLI without `list-prs` gives an "update work-plan" row.
 - **Timed pull.** `workPlan.sharedPlanSyncInterval` is 0 (off) by default, or 300, 900 or 3600 seconds. A tick is skipped unless the window is focused and the Tracks view or detail panel is visible. It runs `plan-branch sync <repo> --json` for each configured repo with a local clone, with git and ssh password prompts turned off. It only fast-forwards, and leaves a dirty or diverged plan worktree alone. If a plan moved, the viewer requests a background refresh. Problems go to the output channel.
 - **Command gate** (`gateRunner`). An extension command waits for a running pull to finish. A pull is skipped, not queued, while a command runs. `export` only reads, so it passes through.
 

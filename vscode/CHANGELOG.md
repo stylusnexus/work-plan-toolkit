@@ -6,6 +6,24 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.27.0] - 2026-12-16
+
+### Added
+
+- **Refresh PRs.** Right-click a repo in the Pull Requests view to reload that
+  repo only.
+
+### Fixed
+
+- **Repo focus applies at once.** Pull Requests no longer keeps every repo on
+  screen while the focused repo loads. Startup applies the focus stored for the
+  workspace before the saved tree is drawn.
+
+### Security
+
+- Updated DOMPurify, minimatch and semver. The graph's Mermaid file is now built
+  from the installed packages, so it gets the DOMPurify update too.
+
 ## [0.26.1] - 2026-12-16
 
 ### Changed
