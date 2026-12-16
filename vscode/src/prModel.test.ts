@@ -1,6 +1,6 @@
-import { test, describe } from "node:test";
+import { test, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import {
+import { prRowText,
   prStatus, sortPrs, prRepos, prUrl, prTooltip, prRows, prPausedNote, PrStore, STATUS_META,
 } from "./prModel.ts";
 import { listPrs } from "./cli.ts";
@@ -213,5 +213,14 @@ describe("listPrs", () => {
   test("a crash or a non-zero exit without an error throws", async () => {
     await assert.rejects(run({ code: 1, stdout: "", stderr: "Traceback" }), /Traceback/);
     await assert.rejects(run({ code: 1, stdout: JSON.stringify(list()), stderr: "x" }));
+  });
+});
+
+describe("prRowText", () => {
+  it("puts the status first so a truncated row still shows it", () => {
+    assert.deepEqual(prRowText("Checks failing", "A long title", 7), {
+      label: "Checks failing · A long title",
+      description: "#7",
+    });
   });
 });

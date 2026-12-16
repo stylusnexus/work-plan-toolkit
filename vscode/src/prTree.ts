@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { prRepos, prRows, prStatus, prTooltip, STATUS_META } from "./prModel.ts";
+import { prRepos, prRows, prRowText, prStatus, prTooltip, STATUS_META } from "./prModel.ts";
 import type { PrRepo, PrRow, PrStore } from "./prModel.ts";
 import type { Export } from "./model.ts";
 
@@ -73,10 +73,11 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
     }
 
     const status = prStatus(node.pr);
-    const item = new vscode.TreeItem(node.pr.title, vscode.TreeItemCollapsibleState.None);
+    const text = prRowText(status, node.pr.title, node.pr.number);
+    const item = new vscode.TreeItem(text.label, vscode.TreeItemCollapsibleState.None);
     // Two config keys can share one GitHub slug; the key keeps row ids unique.
     item.id = `${node.repoKey}:${node.slug}#${node.pr.number}`;
-    item.description = `#${node.pr.number} · ${status}`;
+    item.description = text.description;
     item.iconPath = new vscode.ThemeIcon(STATUS_META[status].icon);
     item.tooltip = prTooltip(node.slug, node.pr);
     item.contextValue = "workPlanPr";

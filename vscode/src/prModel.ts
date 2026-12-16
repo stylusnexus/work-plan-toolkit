@@ -205,3 +205,8 @@ export class PrStore {
     }
   }
 }
+
+/** Row text. Status leads: a narrow sidebar truncates the end of the row. */
+export function prRowText(status: string, title: string, number: number): { label: string; description: string } {
+  return { label: `${status} · ${title}`, description: `#${number}` };
+}
