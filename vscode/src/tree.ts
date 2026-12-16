@@ -119,9 +119,11 @@ export class WorkPlanTreeProvider
   private _lastRefreshFinishedAt: number | null = null;
   // Set while only this repo's data is current (#673).
   private _scopedTo: string | undefined;
-  // Set while this is the only repo ever loaded, so the others are not
-  // shown as empty (#673).
-  private _onlyLoaded: string | undefined;
+  // Scope of the load running now, so a focus change during it is seen (#673).
+  private _loadingScope: string | undefined;
+  // The repos loaded so far, undefined once everything has loaded. The others
+  // must not show as empty (#673).
+  private _loadedRepos: Set<string> | undefined;
 
   constructor(
     private readonly load: (repo?: string) => Promise<Export>,
@@ -344,8 +346,9 @@ export class WorkPlanTreeProvider
     );
     this._onDidChangeTreeData.fire();
     // Leaving the focused repo: the others are old, so load everything (#673).
-    if (this._scopedTo && !(lens.kind === "repo" && lens.repo === this._scopedTo)) {
-      this._scopedTo = undefined;
+    // A load still running counts too; refresh() queues one run behind it.
+    const scoped = this._loadingScope ?? this._scopedTo;
+    if (scoped && !(lens.kind === "repo" && lens.repo === scoped)) {
       void this.refresh();
     }
   }
@@ -452,7 +455,8 @@ export class WorkPlanTreeProvider
         let loaded: import("./model.ts").Export;
         try {
           const lens = this._activeLens;
-          loaded = await this.load(lens.kind === "repo" ? lens.repo : undefined);
+          this._loadingScope = lens.kind === "repo" ? lens.repo : undefined;
+          loaded = await this.load(this._loadingScope);
         } catch {
           // Load failed (CLI error, parse failure, etc.).
           if (this.cache !== null) {
@@ -466,14 +470,17 @@ export class WorkPlanTreeProvider
             this._onDidChangeTreeData.fire();
           }
           return;
+        } finally {
+          this._loadingScope = undefined;
         }
 
         // A rate-limit-skipped export has no issue data: keep the last-good
         // issues instead of blanking the tree (#630).
         loaded = keepLastGoodIssues(loaded, this.cache);
         this._scopedTo = loaded.scope;
-        if (!loaded.scope) this._onlyLoaded = undefined;
-        else if (!this.cache) this._onlyLoaded = loaded.scope;
+        if (!loaded.scope) this._loadedRepos = undefined;
+        else if (!this.cache) this._loadedRepos = new Set([loaded.scope]);
+        else this._loadedRepos?.add(loaded.scope);
         loaded = mergeScopedExport(loaded, this.cache);
         this.cache = loaded;
         // Persist it as the last-good tree so a reload during a later network
@@ -575,7 +582,7 @@ export class WorkPlanTreeProvider
         // from the forwarded `repos` list, so post-fix such a node shouldn't
         // reach here at all; this is the belt-and-suspenders guard against any
         // future lens that forwards a repo with no surviving track.
-        if (this._onlyLoaded && this._onlyLoaded !== element.repo) {
+        if (this._loadedRepos && !this._loadedRepos.has(element.repo)) {
           return tierDupWarn; // not loaded yet (#673)
         }
         const genuinelyEmpty =
