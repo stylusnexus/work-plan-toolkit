@@ -6,6 +6,25 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.16+7424a30 — 2026-12-16 (#670)
+
+feat: pull request view and timed shared-plan pull
+
+### Pull Requests view
+- The VS Code extension lists open pull requests by repo, between Tracks and Plans (#665).
+- Each row starts with one status word, including check results (#667). Read-only.
+- It uses your existing `gh` sign-in and follows the repo focus.
+- New CLI command: `list-prs --repo=<key> [--json]`.
+
+### Timed pull of the shared plan
+- New setting `workPlan.sharedPlanSyncInterval`, off by default (#664).
+- It fast-forwards the plan branch only, never your code branch.
+- It runs without password prompts.
+
+### Also
+- Mermaid 12.4.1 and extension dependency bumps (#661).
+- Updated architecture docs and diagrams, VS Code extension 0.26.0 (#669).
+
 ## 2026.12.03+56fc07e — 2026-12-03 (#650)
 
 chore(deploy): vscode extension 0.25.2
