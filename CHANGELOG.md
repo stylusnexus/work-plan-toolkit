@@ -6,6 +6,23 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.16+68bbfe8 — 2026-12-16 (#685)
+
+feat(vscode): refresh one repo's PRs, focus fixes
+
+### VS Code extension 0.27.0
+
+- Right-click a repo under Pull Requests and choose **Refresh PRs** to reload that repo only (#677)
+- A pull request's hover text starts with its number and full title
+- With a repo focus on, both views show only that repo straight away, except on the first start in a workspace (#681)
+- Updated DOMPurify, minimatch and semver; the graph's Mermaid file is built from the installed packages (#679)
+
+The command line tool is unchanged.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjas1vPnBNEVgkWHMsYRN
+
 ## 2026.12.16+07a6442 — 2026-12-16 (#675)
 
 perf(vscode): release faster repo focus
