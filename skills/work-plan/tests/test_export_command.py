@@ -1,6 +1,6 @@
 # tests/test_export_command.py
 """Tests for the export command's bulk fetch path."""
-import sys, json, unittest
+import io, sys, json, unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch, MagicMock, call
@@ -343,6 +343,45 @@ class ExportRunJsonTest(unittest.TestCase):
         by_folder = {track["folder"]: track for track in out["tracks"]}
         self.assertEqual(by_folder["alias-a"]["plan"]["rel"], "docs/plans/a.md")
         self.assertEqual(by_folder["alias-b"]["plan"]["rel"], "docs/plans/b.md")
+
+
+class ExportRepoScopeTest(unittest.TestCase):
+    """#673: --repo limits the GitHub work to one repo."""
+
+    def _run(self, args):
+        tracks = [_track("a", "org/one", [1]), _track("b", "org/two", [2])]
+        cfg = {"repos": {"one": {"github": "org/one"}, "two": {"github": "org/two"}}}
+        with patch("commands.export.load_config", return_value=cfg), \
+             patch("commands.export.discover_tracks", return_value=tracks), \
+             patch("commands.export.find_tier_duplicates", return_value=[]), \
+             patch("commands.export.resolve_local_path_for_folder", return_value=None), \
+             patch("commands.export.fetch_export_issues", return_value={}) as issues, \
+             patch("commands.export.fetch_visibility_concurrent", return_value={}) as vis, \
+             patch("commands.export.fetch_open_issues_concurrent", return_value={}) as opened, \
+             patch("sys.stdout", new_callable=io.StringIO) as out:
+            rc = export_cmd.run(args)
+        return rc, json.loads(out.getvalue()), issues, vis, opened
+
+    def test_scoped_export_only_asks_github_about_that_repo(self):
+        rc, out, issues, vis, opened = self._run(["--json", "--repo=org/two"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(out["scope"], "org/two")
+        self.assertEqual([t["name"] for t in out["tracks"]], ["b"])
+        issues.assert_called_once_with({"org/two": [2]})
+        vis.assert_called_once_with(["org/two"])
+        opened.assert_called_once_with(["org/two"])
+        # Every configured repo stays listed.
+        self.assertEqual([r["repo"] for r in out["repos"]], ["org/one", "org/two"])
+
+    def test_unscoped_export_has_no_scope_field(self):
+        _, out, *_ = self._run(["--json"])
+        self.assertNotIn("scope", out)
+        self.assertEqual(len(out["tracks"]), 2)
+
+    def test_repo_without_value_is_rejected(self):
+        rc, out, *_ = self._run(["--json", "--repo"])
+        self.assertEqual(rc, 2)
+        self.assertIn("error", out)
 
 
 class ExportCommandUntrackedTest(unittest.TestCase):

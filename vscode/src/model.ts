@@ -262,6 +262,9 @@ export interface GithubRateLimit {
 export interface Export {
   schema: number;
   generated_at: string;
+  /** Repo slug when `export --repo` covered one repo only (#673); absent from
+   *  a full export and from a CLI that predates the flag. */
+  scope?: string;
   tracks: Track[];
   /** Open issues referenced by no track, grouped by repo (CLI schema 1, additive). */
   untracked?: { repo: string; issues: Issue[] }[];

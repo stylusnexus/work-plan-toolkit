@@ -28,6 +28,8 @@ The viewer never talks to GitHub. It runs `work-plan export --json` and shows th
 *Text version:*
 
 1. **Viewer gate.** Timer, folder-watcher and window-focus refreshes ask `BackgroundRefreshGate` first. It skips when the window or view is hidden (and catches up once on return), waits until 10 s after the last export, drops a watcher event that is the echo of the extension's own write (within 3 s), and skips while GitHub is rate-limited. Manual and post-write refreshes go straight through. Overlapping refreshes are coalesced by `SingleFlight`.
+
+   **Repo focus.** While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export.
 2. **Budget check.** The CLI reads `gh api rate_limit` once. That REST call is free. If the budget cannot be read, the export carries on as before.
 3. **Low budget (under 250 left).** The CLI skips visibility, issue and open-issue reads, and returns tracks with no issue data plus `github_rate_limit` (`skipped: true`, with `remaining`, `limit`, `reset_epoch`, `reset_iso`).
 4. **Otherwise.** Per repo, issues come from GraphQL in chunks of 100 (`fetch_repo_issues_graphql`). Visibility and open-issue reads run in the same bounded pool. A shared semaphore keeps at most 4 `gh` processes in flight across all of it, each with a 30 s timeout.

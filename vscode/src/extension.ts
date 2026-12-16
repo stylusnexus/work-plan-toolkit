@@ -71,7 +71,7 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const provider = new WorkPlanTreeProvider(
-    () => exportJson(runner, showArchivedTracks),
+    (repo) => exportJson(runner, showArchivedTracks, repo),
     () => checkAuth(runner),
     snapshotStore,
   );
@@ -4535,11 +4535,10 @@ export function activate(context: vscode.ExtensionContext): void {
   // Initial data load. On success, surface the one-time GitHub-auth nudge off
   // the SAME refresh (which already probed auth + set the context key driving
   // the Tracks welcome banner) — no second `gh` call.
-  provider.refresh().then(() => {
+  // Auto-focus BEFORE the first load so that load covers the focused repo only
+  // (#673). autoFocusRepo never throws.
+  autoFocusRepo().then(() => provider.refresh()).then(() => {
     maybeShowAuthToast(provider.lastAuth);
-    // Auto-focus AFTER the first load so the repo lens filters against populated
-    // data immediately (setLens works off the cached export).
-    void autoFocusRepo();
   }, (err: unknown) => {
     if (err instanceof CliError) {
       vscode.window.showErrorMessage(

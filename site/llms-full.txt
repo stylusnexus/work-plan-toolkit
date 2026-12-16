@@ -174,7 +174,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 - `workPlan.sharedPlanSyncInterval` (default 0, off): pull the shared plan branch on a timer (300, 900, 3600 seconds).
 - `workPlan.autoRefreshInterval` (default 0, off): background re-poll interval in seconds (30, 60, 300, 900).
 - `workPlan.expandReposByDefault` (default false): expand repo groups on load.
-- `workPlan.autoFocusRepo` (default false): scope the Tracks view to the open folder's repo.
+- `workPlan.autoFocusRepo` (default false): scope the Tracks view to the open folder's repo. A focused view loads that repo only.
 - `workPlan.showNextUpPreset` (default true): show the next-up ranking preset in the detail panel.
 - `workPlan.stallDays` (default "match"): staleness window for the Plans view.
 - `workPlan.plansAutoRefresh` (default true): re-scan plans when a repo's git refs change.

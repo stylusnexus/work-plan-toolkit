@@ -45,6 +45,11 @@ export function keepLastGoodIssues(fresh: Export, lastGood: Export | null): Expo
     const p = prior.get(trackKey(t));
     return p ? { ...t, issues: p.issues, rollup: p.rollup } : t;
   });
-  const untracked = fresh.untracked && fresh.untracked.length > 0 ? fresh.untracked : lastGood.untracked;
+  // A one-repo export (#673) must only get that repo back, or the merge
+  // that follows would hold every other repo twice.
+  const fallback = fresh.scope
+    ? lastGood.untracked?.filter((u) => u.repo === fresh.scope)
+    : lastGood.untracked;
+  const untracked = fresh.untracked && fresh.untracked.length > 0 ? fresh.untracked : fallback;
   return { ...fresh, tracks, untracked };
 }
