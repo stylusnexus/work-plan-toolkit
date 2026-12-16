@@ -6,6 +6,28 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.16+07a6442 — 2026-12-16 (#675)
+
+perf(vscode): release faster repo focus
+
+### Changed
+
+- **Faster repo focus (VS Code 0.26.1).** While one repo is focused, the viewer loads that repo only. "Display all repos" still loads everything.
+- `export --json` accepts `--repo=<owner/name>` and marks the result with `scope`.
+
+### Docs
+
+- Extension README, changelog, site pages, architecture docs and the refresh diagram.
+
+### Verification
+
+- 1798 Python tests and 1351 extension tests pass.
+- Live VS Code window: a focused load, then a full load after "Display all repos".
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjarzkgLtQ2sH5QDHLD9J
+
 ## 2026.12.16+7424a30 — 2026-12-16 (#670)
 
 feat: pull request view and timed shared-plan pull
