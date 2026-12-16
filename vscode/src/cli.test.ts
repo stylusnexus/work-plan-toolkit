@@ -1070,3 +1070,11 @@ describe("sanitizeNextUp", () => {
     assert.deepEqual(result.tracks[0].next_up, [101]);
   });
 });
+
+describe("makeSpawnRunner env", () => {
+  test("adds the given variables on top of the inherited environment", async () => {
+    const run = makeSpawnRunner(process.execPath);
+    const res = await run(["-e", "process.stdout.write(process.env.WP_T + ':' + Boolean(process.env.PATH))"], { env: { WP_T: "1" } });
+    assert.equal(res.stdout, "1:true");
+  });
+});

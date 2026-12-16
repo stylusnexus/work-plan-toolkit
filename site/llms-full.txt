@@ -170,6 +170,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 - `workPlan.cliPath` (default `"work-plan"`): path to the CLI launcher.
 - `workPlan.trackStaleDays` (default 14): days without activity before a track counts as stale.
+- `workPlan.sharedPlanSyncInterval` (default 0, off): pull the shared plan branch on a timer (300, 900, 3600 seconds).
 - `workPlan.autoRefreshInterval` (default 0, off): background re-poll interval in seconds (30, 60, 300, 900).
 - `workPlan.expandReposByDefault` (default false): expand repo groups on load.
 - `workPlan.autoFocusRepo` (default false): scope the Tracks view to the open folder's repo.
