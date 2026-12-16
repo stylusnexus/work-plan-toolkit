@@ -55,6 +55,10 @@
           "name": "Tracks"
         },
         {
+          "id": "workPlan.prs",
+          "name": "Pull Requests"
+        },
+        {
           "id": "workPlan.plans",
           "name": "Plans",
           "visibility": "collapsed"
@@ -105,6 +109,27 @@
         "title": "Open Settings",
         "category": "Work Plan",
         "icon": "$(gear)"
+      },
+      {
+        "command": "workPlan.prs.refresh",
+        "title": "Refresh Pull Requests",
+        "category": "Work Plan",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "workPlan.prs.open",
+        "title": "Open",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.prs.copyLink",
+        "title": "Copy Link",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.prs.follow",
+        "title": "Follow Pull Requests Link",
+        "category": "Work Plan"
       },
       {
         "command": "workPlan.plans.refresh",
@@ -530,6 +555,11 @@
           "command": "workPlan.plans.toggleAcknowledged",
           "when": "view == workPlan.plans",
           "group": "1_view@1"
+        },
+        {
+          "command": "workPlan.prs.refresh",
+          "when": "view == workPlan.prs",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -747,6 +777,16 @@
           "command": "workPlan.plans.archiveAllShipped",
           "when": "view == workPlan.plans && viewItem =~ /workPlanPlansRepo/",
           "group": "4_archive"
+        },
+        {
+          "command": "workPlan.prs.open",
+          "when": "view == workPlan.prs && viewItem == workPlanPr",
+          "group": "1_open@1"
+        },
+        {
+          "command": "workPlan.prs.copyLink",
+          "when": "view == workPlan.prs && viewItem == workPlanPr",
+          "group": "1_open@2"
         }
       ],
       "workPlan.trackMore": [
@@ -878,6 +918,18 @@
         },
         {
           "command": "workPlan.dismissAllSuggestions",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.open",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.copyLink",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.follow",
           "when": "false"
         }
       ]

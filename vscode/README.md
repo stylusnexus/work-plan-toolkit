@@ -170,6 +170,18 @@ On an **archived** track, right-click gives **Open Track File (.md)**, **Restore
 
 (On an **Untracked** bucket item, right-click gives **Add Untracked Issue to Track** — file a loose issue into a track.)
 
+### Pull Requests view
+
+A list of **open pull requests**, between Tracks and Plans, grouped by repo. It uses your existing `gh` sign-in. It is read-only.
+
+- **Loading.** A repo loads when you expand it. The focused repo, or the only repo, expands itself. With a repo focus on, only that repo is listed. Only repos registered in your config with a GitHub slug are listed.
+- **Rows.** The title, then `#number · status`. The status is the first match of: **Draft**, **Conflicts**, **Checks failing**, **Changes requested**, **Checks running**, **Review needed**, **Checks passed**, **Open** (no checks). Each status has its own icon shape.
+- **Order.** By status (Conflicts first, drafts last), then most recently updated.
+- **Details.** Hover for the author, branches, updated time and linked issues.
+- **Actions.** Click or press Enter to open on GitHub. Right-click for **Open** or **Copy Link**. The title bar has **Refresh**. There is no automatic polling.
+- **Limits.** The list holds the 50 most recently updated; a last row links to the rest on GitHub. While GitHub's rate limit is low, loaded rows stay and the view shows when it resumes.
+- **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.
+
 ### Plans view
 
 A second tree below the Tracks view, in the same Work Plan container. Where the Tracks view is about *issues*, the Plans view is about *documents* — the plan/spec docs in your repos and their `plan-status` health. Its reason to exist is to catch the plans that **started executing and then drifted off** — half-built work scattered across repos that no issue-tracker view surfaces. It's read-only except for a few **frontmatter-only** writes (Confirm Verdict, Acknowledge & Save to Doc, Stamp Baseline) and the archive/restore moves, below.

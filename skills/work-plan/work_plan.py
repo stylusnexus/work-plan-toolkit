@@ -67,6 +67,7 @@ SUBCOMMANDS = {
     "doctor": "commands.doctor",
     "auth-status": "commands.auth_status",
     "list-open-issues": "commands.list_open_issues",
+    "list-prs": "commands.list_prs",
     "set": "commands.set_field",
     "set-next-up": "commands.set_next_up",
     "new-track": "commands.new_track",
@@ -199,6 +200,10 @@ DESCRIPTIONS = [
      "Emit a repo's OPEN issues as JSON ({repo, issues:[{number,title,state,assignee,milestone}]}) — the same issue shape as export. Read-only; derives live from gh. --repo takes a bare org/repo slug; --exclude drops the given issue numbers (the viewer passes a track's current issues so already-slotted ones don't reappear). Unlike export's `untracked`, this includes issues tracked by OTHER tracks, since those are valid slot targets.",
      "When the VS Code viewer's Slot command needs the repo's open issues as a pick-list (the per-track export can't supply issues not yet in the track).",
      "/work-plan list-open-issues --repo=stylusnexus/work-plan-toolkit --exclude=87,91"),
+    ("list-prs", "--repo=<key> [--json]",
+     "Emit a configured repo's OPEN pull requests as JSON ({repo_key, repo, prs:[{number,title,url,author,is_draft,head_ref,base_ref,updated_at,review_decision,checks,mergeable,closes_issues}], total_count, truncated, error, error_kind, github_rate_limit}). Read-only; one gh GraphQL query. Holds the 50 most recently updated; truncated is true when there are more. A failed fetch exits non-zero with error_kind (config, fetch or rate_limit), never an empty success. Output is always JSON.",
+     "When the VS Code viewer's Pull Requests view (or a script) needs a repo's open pull requests with their check and review status.",
+     "/work-plan list-prs --repo=work-plan-toolkit --json"),
     ("set", "<track | track@repo> field=value [field=value …] [--repo=<key>] [--confirm=<token>]",
      "Guarded edit of a track's frontmatter fields (status, launch_priority, milestone_alignment, blockers, next_up). Validates field names + status values; blockers/next_up take comma-separated issue numbers. Setting `next_up` here writes ONLY the frontmatter field — for next_up plus a session-log entry (and a body refresh), use `handoff --set-next` instead. Writes into a PUBLIC repo only with a confirm token: without one it prints {needs_confirm, reason, token} and makes no change (the VS Code viewer surfaces that as a modal, then re-invokes with --confirm=<token>).",
      "Programmatic/GUI edits that have no dedicated verb — e.g. the VS Code extension changing a status or blockers list. On the terminal you'll usually use the named verbs instead.",
@@ -405,7 +410,7 @@ def _private_flag_unsupported(sub: str, args: list[str]) -> bool:
 # (Flag aliases like --brief/--plan-status normalise by stripping leading dashes.)
 _READONLY_SUBCOMMANDS = frozenset({
     "brief", "orient", "where-was-i", "list", "coverage", "duplicates",
-    "plan-status", "export", "list-open-issues", "auth-status", "notes-vcs",
+    "plan-status", "export", "list-open-issues", "list-prs", "auth-status", "notes-vcs",
     # plan-branch manages its OWN commits on the plan branch (init seeds +
     # commits the skeleton itself); the auto-commit hooks must not also fire.
     "plan-branch",
