@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.25.2",
+  "version": "0.26.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -1026,7 +1026,7 @@
             "Every 15 minutes",
             "Every hour"
           ],
-          "description": "Pull teammates' shared-plan changes on a timer, in seconds (0 = off). Fast-forwards the plan branch only; never touches your code branch or unfinished plan edits. Runs while the window is focused and a Work Plan view is visible."
+          "description": "Pull teammates' shared-plan changes on a timer, in seconds (0 = off). Fast-forwards the plan branch only; never touches your code branch or unfinished plan edits. Runs while the window is focused and the Tracks view or a detail panel is visible."
         },
         "workPlan.showNextUpPreset": {
           "type": "boolean",

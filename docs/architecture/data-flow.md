@@ -2,7 +2,7 @@
 
 > Companion to: [overview.md](overview.md) · [components.md](components.md)
 >
-> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`.
+> Last checked against `dev` at `60e3294` and VS Code extension `0.26.0`.
 
 Flows that carry the most complexity:
 
@@ -13,6 +13,7 @@ Flows that carry the most complexity:
 5. [`orient` (track mode)](#orient--track-mode) — re-orient on a track
 6. [Two-step AI subcommands](#two-step-ai-subcommands-group--suggest-priorities--auto-triage) — `group`, `suggest-priorities`, `auto-triage`
 7. [Viewer: critical path and graph](#viewer-critical-path-and-graph)
+8. [Viewer: pull requests and the timed pull](#viewer-pull-requests-and-the-timed-pull)
 
 A note on delivery (plugin vs script) and the source-vs-runtime gap is at the [end](#delivery--install-time).
 
@@ -234,6 +235,18 @@ Both are derived in the viewer from the export; the CLI adds no extra data for t
 - **Rank:** the number of steps in the longest chain of open hard blockers behind an issue. Rank 0 is startable; one step behind is "waiting"; two or more steps, or a loop, is "blocked". An issue already in progress is counted on its own, so startable + in progress + waiting + blocked equals open.
 - **Outputs:** the Mermaid dependency graph in the detail panel, per-track and per-milestone roll-ups, and a copyable trace of one issue's flow (as paths, a task list or an order). Pure functions with no clock or randomness, so the same export always draws the same graph.
 - **Next-up ranking** is separate and lives in the CLI: per-track presets (`flow`, `priority-driven`, `backlog`, or a custom list) order open, unblocked issues; `set-next-up` writes the preset and `next_up_auto: true` makes `brief` compute the queue live.
+
+---
+
+## Viewer: pull requests and the timed pull
+
+![Flowchart: the Pull Requests view and the timed pull both pass the command gate; list-prs reads GitHub with one GraphQL query; plan-branch sync fetches and fast-forwards the shared plan branch.](diagrams/viewer-prs-and-sync.svg)
+
+*Text version:*
+
+- **Pull Requests view.** Expanding a repo runs `work-plan list-prs --repo=<key> --json`: one GraphQL query for the 50 most recently updated open pull requests. Rows are held in memory until **Refresh**. Nothing polls. While GitHub's budget is low (reported by the export or by `list-prs` itself), loaded rows stay and nothing new is fetched. A CLI without `list-prs` gives an "update work-plan" row.
+- **Timed pull.** `workPlan.sharedPlanSyncInterval` is 0 (off) by default, or 300, 900 or 3600 seconds. A tick is skipped unless the window is focused and the Tracks view or detail panel is visible. It runs `plan-branch sync <repo> --json` for each configured repo with a local clone, with git and ssh password prompts turned off. It only fast-forwards, and leaves a dirty or diverged plan worktree alone. If a plan moved, the viewer requests a background refresh. Problems go to the output channel.
+- **Command gate** (`gateRunner`). An extension command waits for a running pull to finish. A pull is skipped, not queued, while a command runs. `export` only reads, so it passes through.
 
 ---
 
