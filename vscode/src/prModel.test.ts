@@ -86,6 +86,7 @@ test("prUrl builds a github.com link and rejects bad input", () => {
 
 test("prTooltip names author, branches, updated time and linked issues", () => {
   const text = prTooltip("o/r", pr({ closes_issues: [{ repo: "o/r", number: 3 }, { repo: "x/y", number: 4 }] }));
+  assert.equal(text.split("\n")[0], "#1 · T");
   assert.match(text, /Author: eve/);
   assert.match(text, /feat\/x → dev/);
   assert.match(text, /Updated: /);
@@ -118,6 +119,28 @@ describe("PrStore + prRows", () => {
     store.refresh();
     await store.load("wp");
     assert.equal(calls(), 2);
+  });
+
+  test("peek says what can be shown before a fetch returns (#681)", async () => {
+    const { store } = make([list(), list()]);
+    assert.deepEqual(store.peek("wp"), { entry: null, due: true });
+    await store.load("wp");
+    assert.equal(store.peek("wp").due, false);
+    store.refresh();
+    const stale = store.peek("wp");
+    assert.equal(stale.due, true);
+    assert.equal(stale.entry?.prs.length, 1);
+  });
+
+  test("refreshing one repo leaves the others cached", async () => {
+    const { store, calls } = make([list(), list(), list()]);
+    await store.load("wp");
+    await store.load("other");
+    store.refresh("wp");
+    await store.load("other");
+    assert.equal(calls(), 2);
+    await store.load("wp");
+    assert.equal(calls(), 3);
   });
 
   test("empty list says so", async () => {

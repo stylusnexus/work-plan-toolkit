@@ -201,12 +201,14 @@ Extension host (TypeScript, vscode/src)
 
 ### Data flow
 
-1. **Refresh**: `cli.ts` runs `work-plan export --json` and parses the schema-1 JSON. Background refreshes (timer, folder watcher, window focus) first pass `BackgroundRefreshGate`: 10 s minimum gap, own-write echoes dropped, nothing while hidden, nothing while GitHub is rate-limited. Overlaps are coalesced by `SingleFlight`. Under repo focus it adds `--repo=<owner/name>` and merges the result into the last export.
+1. **Refresh**: `cli.ts` runs `work-plan export --json` and parses the schema-1 JSON. Background refreshes (timer, folder watcher, window focus) first pass `BackgroundRefreshGate`: 10 s minimum gap, own-write echoes dropped, nothing while hidden, nothing while GitHub is rate-limited. Overlaps are coalesced by `SingleFlight`. Under repo focus it adds `--repo=<owner/name>` and merges the result into the last export. At startup the viewer applies the focus stored for the workspace to the saved tree, then checks it with `which-repo`.
 2. **Rate limit**: the export carries `github_rate_limit`. When it says the budget is low, issue data is paused until the reset time and the tree keeps the last good issues.
 3. **Tree**: `treeModel.ts` groups tracks by repo and sorts them (blocked first, then by open count, or by recency); a stale-track flag marks live tracks idle past `workPlan.trackStaleDays` (default 14).
 4. **Detail**: `detail.ts` renders track issues in milestone-banded tables with sort and filter menus.
 5. **Graph**: `graph.ts` derives a Mermaid graph from issue blockers, track `depends_on`, `next_up` and cross-track references; `criticalPath.ts` ranks issues by the longest chain of open hard blockers.
-6. **Pull requests**: expanding a repo runs `work-plan list-prs --repo=<key> --json`.
+6. **Pull requests**: expanding a repo runs `work-plan list-prs --repo=<key> --json`. The view draws a loading row first and redraws when the reply arrives. **Refresh PRs** on a repo row fetches that repo only.
+
+The graph uses `dist/mermaid.min.js`, which `esbuild.js` builds from `node_modules`, so a dependency update reaches the copy of DOMPurify inside it.
 7. **Timed pull** (off by default): `plan-branch sync` per repo that has a local clone. See [data-flow.md](architecture/data-flow.md#viewer-pull-requests-and-the-timed-pull).
 
 ### Read/write contract

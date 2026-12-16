@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.26.1",
+  "version": "0.27.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -115,6 +115,11 @@
         "title": "Refresh Pull Requests",
         "category": "Work Plan",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "workPlan.prs.refreshRepo",
+        "title": "Refresh PRs",
+        "category": "Work Plan"
       },
       {
         "command": "workPlan.prs.open",
@@ -779,6 +784,11 @@
           "group": "4_archive"
         },
         {
+          "command": "workPlan.prs.refreshRepo",
+          "when": "view == workPlan.prs && viewItem == workPlanPrRepo",
+          "group": "0_refresh@1"
+        },
+        {
           "command": "workPlan.prs.open",
           "when": "view == workPlan.prs && viewItem == workPlanPr",
           "group": "1_open@1"
@@ -918,6 +928,10 @@
         },
         {
           "command": "workPlan.dismissAllSuggestions",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.refreshRepo",
           "when": "false"
         },
         {
