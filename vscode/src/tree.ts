@@ -1,3 +1,4 @@
+import { mergeScopedExport } from "./scopedExport.ts";
 import * as vscode from "vscode";
 import { dirname } from "node:path";
 import type { Export, Issue } from "./model.ts";
@@ -116,9 +117,14 @@ export class WorkPlanTreeProvider
   // Epoch ms the last refresh (export) finished, success or not (#628). Feeds the
   // background-refresh minimum gap; null before the first refresh completes.
   private _lastRefreshFinishedAt: number | null = null;
+  // Set while only this repo's data is current (#673).
+  private _scopedTo: string | undefined;
+  // Set while this is the only repo ever loaded, so the others are not
+  // shown as empty (#673).
+  private _onlyLoaded: string | undefined;
 
   constructor(
-    private readonly load: () => Promise<Export>,
+    private readonly load: (repo?: string) => Promise<Export>,
     private readonly checkAuth: () => Promise<AuthState>,
     /** Optional last-good-tree persistence (#485). Omitted in tests and in any
      *  caller that doesn't want cross-reload caching. */
@@ -337,6 +343,11 @@ export class WorkPlanTreeProvider
       ),
     );
     this._onDidChangeTreeData.fire();
+    // Leaving the focused repo: the others are old, so load everything (#673).
+    if (this._scopedTo && !(lens.kind === "repo" && lens.repo === this._scopedTo)) {
+      this._scopedTo = undefined;
+      void this.refresh();
+    }
   }
 
   /**
@@ -440,7 +451,8 @@ export class WorkPlanTreeProvider
         // 3. Authenticated — load export.
         let loaded: import("./model.ts").Export;
         try {
-          loaded = await this.load();
+          const lens = this._activeLens;
+          loaded = await this.load(lens.kind === "repo" ? lens.repo : undefined);
         } catch {
           // Load failed (CLI error, parse failure, etc.).
           if (this.cache !== null) {
@@ -459,6 +471,10 @@ export class WorkPlanTreeProvider
         // A rate-limit-skipped export has no issue data: keep the last-good
         // issues instead of blanking the tree (#630).
         loaded = keepLastGoodIssues(loaded, this.cache);
+        this._scopedTo = loaded.scope;
+        if (!loaded.scope) this._onlyLoaded = undefined;
+        else if (!this.cache) this._onlyLoaded = loaded.scope;
+        loaded = mergeScopedExport(loaded, this.cache);
         this.cache = loaded;
         // Persist it as the last-good tree so a reload during a later network
         // blip has something to fall back on (#485).
@@ -559,6 +575,9 @@ export class WorkPlanTreeProvider
         // from the forwarded `repos` list, so post-fix such a node shouldn't
         // reach here at all; this is the belt-and-suspenders guard against any
         // future lens that forwards a repo with no surviving track.
+        if (this._onlyLoaded && this._onlyLoaded !== element.repo) {
+          return tierDupWarn; // not loaded yet (#673)
+        }
         const genuinelyEmpty =
           !this.cache || !this.cache.tracks.some(t => t.repo === element.repo);
         const children: TreeNode[] = [
