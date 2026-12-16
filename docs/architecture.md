@@ -1,6 +1,6 @@
 # Architecture
 
-> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`. For the longer tour see [architecture/overview.md](architecture/overview.md), [components.md](architecture/components.md) and [data-flow.md](architecture/data-flow.md).
+> Last checked against `dev` at `60e3294` and VS Code extension `0.26.0`. For the longer tour see [architecture/overview.md](architecture/overview.md), [components.md](architecture/components.md) and [data-flow.md](architecture/data-flow.md).
 
 ## System overview
 
@@ -150,7 +150,7 @@ Maps subcommand name to module via the `SUBCOMMANDS` dict. Help text is hand-wri
 |--------|------|
 | `lib/config.py` | Load `~/.claude/work-plan/config.yml` via `yq`, normalize repo entries |
 | `lib/tracks.py` | Discover tracks across tiers, resolve by name+repo, deduplicate |
-| `lib/github_state.py` | All `gh` issue calls — batched GraphQL, per-issue fallback, visibility, labels, concurrency limit |
+| `lib/github_state.py` | All `gh` issue and pull-request calls — batched GraphQL, per-issue fallback, visibility, labels, concurrency limit |
 | `lib/rate_limit.py` | Free REST budget read, rate-limit detection, plain-words message, the `github_rate_limit` export field |
 | `lib/git_state.py` | Branch, commits-ahead, uncommitted files, timestamp parsing |
 | `lib/frontmatter.py` | Parse/write YAML frontmatter via `yq`, body-preserving |
@@ -183,7 +183,9 @@ work_plan.py main() → import commands.<name> → run(argv[2:]) → return int
 Extension host (TypeScript, vscode/src)
   ├── extension.ts → activation, commands, timer, folder watcher, focus catch-up
   ├── tree.ts + treeModel.ts → Tracks tree (repos → tracks → issues), lenses, sort
+  ├── prTree.ts + prModel.ts → Pull Requests tree (open PRs per repo, read-only)
   ├── plansTree.ts + planModel.ts → Plans tree (plan/spec verdicts)
+  ├── planSync.ts → Sync Shared Plan, timed pull, command gate
   ├── refreshGate.ts · singleFlight.ts · rateLimit.ts · authCache.ts → when to refresh, keep last-good data
   ├── cli.ts → spawn the work-plan CLI, parse JSON, check MIN_CLI_VERSION
   ├── write.ts → action→CLI arg mapping + confirm-token flow (modal)
@@ -195,6 +197,8 @@ Extension host (TypeScript, vscode/src)
       └── messages.ts → isWebviewMessage guard for every inbound message
 ```
 
+![Pull Requests view and timed pull: both go through a command gate to the CLI, which reads pull requests from GitHub and fast-forwards the shared plan branch.](architecture/diagrams/viewer-prs-and-sync.svg)
+
 ### Data flow
 
 1. **Refresh**: `cli.ts` runs `work-plan export --json` and parses the schema-1 JSON. Background refreshes (timer, folder watcher, window focus) first pass `BackgroundRefreshGate`: 10 s minimum gap, own-write echoes dropped, nothing while hidden, nothing while GitHub is rate-limited. Overlaps are coalesced by `SingleFlight`.
@@ -202,11 +206,13 @@ Extension host (TypeScript, vscode/src)
 3. **Tree**: `treeModel.ts` groups tracks by repo and sorts them (blocked first, then by open count, or by recency); a stale-track flag marks live tracks idle past `workPlan.trackStaleDays` (default 14).
 4. **Detail**: `detail.ts` renders track issues in milestone-banded tables with sort and filter menus.
 5. **Graph**: `graph.ts` derives a Mermaid graph from issue blockers, track `depends_on`, `next_up` and cross-track references; `criticalPath.ts` ranks issues by the longest chain of open hard blockers.
+6. **Pull requests**: expanding a repo runs `work-plan list-prs --repo=<key> --json`.
+7. **Timed pull** (off by default): `plan-branch sync` per repo that has a local clone. See [data-flow.md](architecture/data-flow.md#viewer-pull-requests-and-the-timed-pull).
 
 ### Read/write contract
 
-- **Reads**: `export --json`, plus small read verbs (`list-open-issues`, `plan-status --json`, `auth-status`, `which-repo`, `doctor`, `notes-vcs status`) — no mutation.
-- **Writes**: every write goes through `runWrite()` / `executeWrite()` to a CLI verb (`set`, `slot`, `batch-slot`, `move`, `close`, `new-track`, `rename-track`, `set-next-up`, `archive-track`, `push-track`, `unshare-track`, `plan-confirm`, `close-issue`, `in-progress`, and more). "Sync Shared Plan" runs `plan-branch sync`. The viewer holds no write logic of its own.
+- **Reads**: `export --json`, plus small read verbs (`list-prs`, `list-open-issues`, `plan-status --json`, `auth-status`, `which-repo`, `doctor`, `notes-vcs status`) — no mutation.
+- **Writes**: every write goes through `runWrite()` / `executeWrite()` to a CLI verb (`set`, `slot`, `batch-slot`, `move`, `close`, `new-track`, `rename-track`, `set-next-up`, `archive-track`, `push-track`, `unshare-track`, `plan-confirm`, `close-issue`, `in-progress`, and more). "Sync Shared Plan" and the timed pull run `plan-branch sync`. The viewer holds no write logic of its own.
 - **Confirm flow**: `executeWrite()` in `write.ts` handles the two-step `needs_confirm` → `writeAnyway` / `cancel` flow, for both the public-repo heads-up and push approval.
 - **Message guard**: a message from the webview is acted on only if `isWebviewMessage` accepts its shape.
 - **Safe file open**: a plan path is opened only if it is a real file inside the repo (no symlink, no escape; `pathSafety.ts`).

@@ -3,7 +3,7 @@
 > Companion to: [README.md](../../README.md) · [AGENTS.md](../../AGENTS.md) · [skills/work-plan/SKILL.md](../../skills/work-plan/SKILL.md)
 > See also: [components.md](components.md) · [data-flow.md](data-flow.md) · [../architecture.md](../architecture.md)
 >
-> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`.
+> Last checked against `dev` at `60e3294` and VS Code extension `0.26.0`.
 
 ## What this is
 
@@ -12,7 +12,7 @@ A pure-Python CLI with multiple delivery faces. The **CLI is the single engine**
 - a **Claude Code plugin** and a **Codex plugin** (one repo, two manifests — `.claude-plugin/` and `.codex-plugin/`), distributed via the `stylusnexus/agent-plugins` marketplace;
 - a **`SKILL.md`** that teaches the LLM when to invoke the CLI and how to relay output;
 - the legacy **`install.sh`/`install.ps1`** script path for Cursor / Copilot / direct-CLI users;
-- the **VS Code viewer** (`vscode/`, a separate TypeScript project) that reads `work-plan export --json` and writes by shelling to the CLI.
+- the **VS Code viewer** (`vscode/`, a separate TypeScript project) that reads `work-plan export --json` (plus small read verbs such as `list-prs`) and writes by shelling to the CLI.
 
 The CLI is portable to any shell; the plugin/skill discovery layers on top. Whatever the face, the rules (tier choice, the public-repo heads-up, push approval, GitHub-budget protection, frontmatter↔table sync, GitHub-as-canonical) live in the one CLI — no logic is duplicated per face.
 
@@ -54,7 +54,7 @@ flowchart TB
         edit["slot · move · close · set · new-track · refresh-md · reconcile<br/><i>edit track frontmatter / body</i>"]
         ai["group · suggest-priorities · auto-triage<br/><i>two-step LLM-in-the-loop</i>"]
         ps["plan-status · plan-*<br/><i>doc/plan liveness vs git+fs</i>"]
-        admin["init-repo · list · export · doctor · plan-branch · push-track"]
+        admin["init-repo · list · export · list-prs · doctor · plan-branch · push-track"]
     end
 
     subgraph lib["lib/ (~35 helpers, no third-party deps)"]
@@ -98,7 +98,7 @@ There are three ways the CLI reaches a user; all run the same `work_plan.py`:
 | **Codex plugin** | `codex plugin add work-plan@stylus-nexus` | `~/.codex/plugins/cache/…` | `@work-plan` / `/skills` |
 | **Script** (Cursor/direct) | `./install.sh` / `.\install.ps1` | `~/.claude/skills/work-plan/` | bare `/work-plan <sub>` or `python3 …/work_plan.py` |
 
-The `bin/work-plan` launcher resolves the CLI in any of these layouts. The `export --json` read surface (schema 1) is what the VS Code viewer consumes; it is the viewer's only read path.
+The `bin/work-plan` launcher resolves the CLI in any of these layouts. The `export --json` read surface (schema 1) is the viewer's main read path. Smaller read verbs such as `list-prs` cover the rest; all of them go through the CLI.
 
 ## Source vs runtime (script-install gap)
 

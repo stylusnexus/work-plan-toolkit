@@ -2,7 +2,7 @@
 
 > Companion to: [overview.md](overview.md) · [data-flow.md](data-flow.md)
 >
-> Last checked against CLI `2026.12.02` and VS Code extension `0.25.0`.
+> Last checked against `dev` at `60e3294` and VS Code extension `0.26.0`.
 
 Module-level breakdown of `skills/work-plan/` (the CLI) and `vscode/` (the viewer). The full canonical user-facing description of each subcommand lives in `work_plan.py` (`DESCRIPTIONS` list), the README subcommand table, and `SKILL.md` — this doc covers internal structure only.
 
@@ -61,6 +61,7 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 | `where_was_i.py` (`orient`) | Track mode: ~15-line paste block. No-arg mode: branch + recent commits + modified files for the current directory. `--pick` forces the picker. |
 | `hygiene.py` | Weekly wrapper: `refresh-md`, `reconcile`, `dedupe-tiers` (report-only), `milestone-drift` (report-only) and `duplicates`. |
 | `export.py` | `export --json`: the viewer's read surface (schema 1). Fetches issues with the budget protections described in [data-flow.md](data-flow.md), and adds plan badges, hot-branch data, tier duplicates, `github_fetch_errors` and `github_rate_limit`. Read-only. |
+| `list_prs.py` | `list-prs --repo=<key>`: a configured repo's open pull requests as JSON (the 50 most recently updated, one GraphQL query). A failed fetch exits non-zero with `error_kind`, never an empty list. Read-only. |
 | `list_cmd.py`, `list_open_issues.py`, `coverage.py`, `which_repo.py`, `auth_status.py`, `doctor.py` | Read-only listings and probes: tracks, open issues for the Slot pick-list, untracked-issue coverage, cwd-to-repo resolution, `gh` sign-in state (with a trust flag so a network blip is not read as a sign-out), and config-drift diagnostics (`--fix` for two safe cases). |
 | `duplicates.py`, `milestone_drift.py` | Title-similarity scan; audit of a track's `next_up` queue against live GitHub. |
 
@@ -91,7 +92,7 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 | Group | Modules | Purpose |
 |---|---|---|
 | Config and tracks | `config.py`, `tracks.py`, `frontmatter.py`, `track_labels.py`, `cwd_repo.py` | Load config (via `yq`); discover tracks across both tiers and resolve one by name (`find_track_by_name`, with `track@repo` for clashes); read and write frontmatter, preserving the body; map the current directory to a repo. `tracks.is_contained_track_file` rejects symlinked files and symlinked folders. |
-| GitHub reads | `github_state.py`, `rate_limit.py`, `new_issues.py` | `gh` wrappers. `fetch_repo_issues_graphql` (100 per query), `fetch_export_issues` (capped fallback, `unavailable_repos`), a shared 4-slot semaphore and 30 s timeout, rate-limit detection, repo visibility. `rate_limit.read_graphql_budget` reads the free REST budget; `LOW_BUDGET_THRESHOLD = 250`. |
+| GitHub reads | `github_state.py`, `rate_limit.py`, `new_issues.py` | `gh` wrappers. `fetch_repo_issues_graphql` (100 per query), `fetch_export_issues` (capped fallback, `unavailable_repos`), a shared 4-slot semaphore and 30 s timeout, rate-limit detection, repo visibility, `fetch_open_prs`. `rate_limit.read_graphql_budget` reads the free REST budget; `LOW_BUDGET_THRESHOLD = 250`. |
 | Git reads | `git_state.py`, `git_snapshot.py` | Branch, commits-ahead, uncommitted files, hot-branch issue numbers. Always `git -C <path>`, list-form argv. `GitSnapshots` remembers each answer for one command run. |
 | Body and tables | `status_table.py`, `session_log.py`, `drift.py`, `closure.py`, `render.py`, `prompts.py` | Find and edit the canonical issue table (`<!-- canonical-issue-table -->`), append session logs, detect drift between body icons and GitHub, gate closing, compose output, shared flag parsing (`parse_flags`). |
 | Next-up and triage | `next_up.py`, `blockers.py`, `heuristic_triage.py`, `membership_guard.py`, `in_progress.py` | Ranking presets (`flow`, `priority-driven`, `backlog`, or a custom criterion list), blocker normalization, offline suggestions for untracked issues, the compare-and-swap guard for membership edits, the in-progress signal. |
@@ -112,9 +113,11 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 
 ## VS Code viewer (`vscode/src/`)
 
-![Viewer component map: extension.ts wires the tracks tree, plans tree and detail panel; refresh guards, write path and a message guard sit under them; cli.ts spawns the CLI.](diagrams/components-viewer.svg)
+![Viewer component map: extension.ts wires the tracks tree, plans and pull request trees, and detail panel; refresh guards, write path and a message guard sit under them; cli.ts spawns the CLI.](diagrams/components-viewer.svg)
 
-*Text version:* `extension.ts` activates the extension and wires everything. The tracks tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
+*The Pull Requests view and the timed pull have their own diagram in [data-flow.md](data-flow.md#viewer-pull-requests-and-the-timed-pull).*
+
+*Text version:* `extension.ts` activates the extension and wires everything. The tracks tree, Pull Requests tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
 
 | Area | Files | What they do |
 |---|---|---|
@@ -122,7 +125,8 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 | CLI bridge | `cli.ts`, `doctor.ts`, `autofocus.ts` | Spawn the CLI and parse JSON; check `MIN_CLI_VERSION`; show config-drift status and the Run Diagnostics report; auto-focus the repo that matches the workspace folder (`which-repo`). |
 | Tracks tree | `tree.ts`, `treeModel.ts`, `recency.ts`, `model.ts` | The tree provider and its pure model (repos → tracks → issues, lenses, sort, state filter); stale-track flag (default 14 days, `workPlan.trackStaleDays`); typed export model. `tree.ts` also holds the last good export. |
 | Refresh control | `refreshGate.ts`, `singleFlight.ts`, `rateLimit.ts`, `authCache.ts` | See below. `authCache.ts` persists the last good tree (at most once a minute, dropped after 7 days) so a reload during a network blip does not show a false sign-in banner. |
-| Plans tree | `plansTree.ts`, `planModel.ts`, `planSync.ts` | Verdict buckets for plan/spec docs, the icon legend, "Sync Shared Plan" (fast-forward the plan worktree). |
+| Pull Requests tree | `prTree.ts`, `prModel.ts` | Repos, then open pull requests. `prModel.ts` picks the status word, sorts, and holds what is loaded in memory; nothing polls, and a low GitHub budget pauses loading. |
+| Plans tree | `plansTree.ts`, `planModel.ts`, `planSync.ts` | Verdict buckets for plan/spec docs, the icon legend, "Sync Shared Plan" (fast-forward the plan worktree). `planSync.ts` also holds the timed pull (`makeTimedSync`) and the command gate (`gateRunner`). |
 | Writes | `write.ts`, `fingerprint.ts`, `pathSafety.ts`, `issuePick.ts` | Map actions to CLI verbs; run the `needs_confirm` → modal → re-run flow; compute the same issue-list fingerprint as the CLI for `--expect`; open plan files only when the path is a real file inside the repo (no symlinks, no escape); build issue pick-lists. |
 | Suggestions | `suggestions.ts` | Read the answers file from `auto-triage`, split into "Suggested" (one-click accept) and "Needs review", and accept with the fingerprint guard. |
 | Detail panel | `webview/panel.ts`, `html.ts`, `detail.ts`, `lenses.ts`, `search*.ts`, `tableController.ts`, `tableView.ts`, `stateFilter.ts` | Track detail with milestone-banded tables (sort, filter, row limit, saved choices), lenses (repo, milestone, status, blocked, stale), keyword search. |
@@ -143,6 +147,7 @@ flowchart LR
     classDef lib fill:#fff4e0,stroke:#f59e0b
 
     brief(brief):::cmd
+    lprs(list-prs):::cmd
     handoff(handoff):::cmd
     orient(orient):::cmd
     rmd(refresh-md):::cmd
@@ -163,6 +168,8 @@ flowchart LR
     render[render]:::lib
 
     brief --> tracks --> fm
+    lprs --> config
+    lprs --> ghs
     brief --> ghs
     brief --> render
     brief --> drift --> st
