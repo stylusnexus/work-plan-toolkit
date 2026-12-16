@@ -164,6 +164,12 @@ export class PrStore {
     else this.inFlight.delete(repoKey);
   }
 
+  /** What is held for a repo now, and whether load() would fetch it. */
+  peek(repoKey: string): { entry: PrEntry | null; due: boolean } {
+    const entry = this.entries.get(repoKey) ?? null;
+    return { entry, due: (!entry || this.stale.has(repoKey)) && this.pausedUntil() === null };
+  }
+
   load(repoKey: string): Promise<PrEntry | null> {
     const held = this.entries.get(repoKey) ?? null;
     if ((held && !this.stale.has(repoKey)) || this.pausedUntil() !== null) {

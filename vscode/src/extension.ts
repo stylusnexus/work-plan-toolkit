@@ -14,7 +14,7 @@ import { BackgroundRefreshGate } from "./refreshGate.ts";
 import { pausedNote } from "./rateLimit.ts";
 import type { Snapshot, SnapshotStore } from "./authCache.ts";
 import { buildDoctorStatus, diagnosticsToast, formatDiagnostics } from "./doctor.ts";
-import { pickAutoFocusSlug } from "./autofocus.ts";
+import { pickAutoFocusSlug, startupFocus, FOCUSED_REPO_KEY } from "./autofocus.ts";
 import { WorkPlanTreeProvider } from "./tree.ts";
 import { PlansProvider } from "./plansTree.ts";
 import { PrProvider } from "./prTree.ts";
@@ -151,7 +151,9 @@ export function activate(context: vscode.ExtensionContext): void {
     if (!folders || folders.length === 0) return;
     try {
       const slug = await pickAutoFocusSlug(runner, folders.map(f => f.uri.fsPath));
-      if (slug) provider.setLens({ kind: "repo", repo: slug }, "auto");
+      void context.workspaceState.update(FOCUSED_REPO_KEY, slug ?? undefined);
+      // No match also drops a focus applied from the stored value.
+      provider.setLens(slug ? { kind: "repo", repo: slug } : { kind: "all" }, "auto");
     } catch {
       // Auto-focus is a convenience — never surface its failure.
     }
@@ -4540,6 +4542,13 @@ export function activate(context: vscode.ExtensionContext): void {
   // the Tracks welcome banner) — no second `gh` call.
   // Auto-focus BEFORE the first load so that load covers the focused repo only
   // (#673). autoFocusRepo never throws.
+  // The saved copy of the tree is already in memory: focus it now, before it is
+  // drawn, with the repo resolved last time in this workspace (#681).
+  const startSlug = startupFocus(
+    vscode.workspace.getConfiguration("workPlan").get<boolean>("autoFocusRepo", false),
+    context.workspaceState.get(FOCUSED_REPO_KEY),
+  );
+  if (startSlug) provider.setLens({ kind: "repo", repo: startSlug }, "auto");
   autoFocusRepo().then(() => provider.refresh()).then(() => {
     maybeShowAuthToast(provider.lastAuth);
   }, (err: unknown) => {
