@@ -75,6 +75,7 @@ export function prTooltip(slug: string, pr: PullRequest): string {
     .map((i) => (i.repo === slug ? `#${i.number}` : `${i.repo}#${i.number}`))
     .join(", ");
   return [
+    `#${pr.number} · ${pr.title}`,
     `Author: ${pr.author ?? "unknown"}`,
     `Branches: ${pr.head_ref} → ${pr.base_ref}`,
     `Updated: ${new Date(pr.updated_at).toLocaleString()}`,

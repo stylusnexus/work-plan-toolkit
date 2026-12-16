@@ -86,6 +86,7 @@ test("prUrl builds a github.com link and rejects bad input", () => {
 
 test("prTooltip names author, branches, updated time and linked issues", () => {
   const text = prTooltip("o/r", pr({ closes_issues: [{ repo: "o/r", number: 3 }, { repo: "x/y", number: 4 }] }));
+  assert.equal(text.split("\n")[0], "#1 · T");
   assert.match(text, /Author: eve/);
   assert.match(text, /feat\/x → dev/);
   assert.match(text, /Updated: /);
