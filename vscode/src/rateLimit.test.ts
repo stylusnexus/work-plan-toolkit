@@ -60,6 +60,11 @@ describe("keepLastGoodIssues", () => {
     assert.equal(out.untracked?.[0].repo, "o/r");
     assert.equal(out.github_rate_limit?.skipped, true);
   });
+  test("a one-repo export restores that repo's untracked only", () => {
+    const two = exp({ untracked: [{ repo: "o/r", issues: [] }, { repo: "o/s", issues: [] }] });
+    const out = keepLastGoodIssues({ ...skipped(), scope: "o/s" }, two);
+    assert.deepEqual(out.untracked?.map((u) => u.repo), ["o/s"]);
+  });
   test("a track unknown to the last-good export stays as the CLI sent it", () => {
     const out = keepLastGoodIssues(skipped([makeTrack({ name: "new" })]), good);
     assert.deepEqual(out.tracks[0].issues, []);

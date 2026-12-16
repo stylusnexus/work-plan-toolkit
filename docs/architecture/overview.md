@@ -162,6 +162,7 @@ GitHub gives each account a limited GraphQL budget per hour, and most `gh` reads
 - **Bounded fan-out.** A shared semaphore allows at most 4 `gh` processes at a time, across every repo and phase. Each call has a 30 s timeout.
 - **Capped fallback.** Numbers GraphQL did not return get a single-issue fetch, but only up to 40 per export. Numbers past the cap, and every repo hit by a rate-limit error, are reported in `github_fetch_errors` instead of being retried.
 - **Free budget check.** Before any GitHub phase the export reads `gh api rate_limit` (a REST call that does not spend the GraphQL budget). If fewer than 250 points remain, it skips every GitHub phase and returns local data plus a `github_rate_limit` field (`remaining`, `limit`, `reset_epoch`, `reset_iso`, `skipped`).
+- **One repo under repo focus.** The viewer passes `--repo`, so GitHub is read for the focused repo only.
 - **Nothing sleeps or retries.** The CLI reports; the caller decides. The viewer pauses its own background refreshes until the reset time. See [data-flow.md](data-flow.md#refresh-and-export-with-github-budget-protection).
 
 ## Write safety

@@ -222,8 +222,13 @@ export function sanitizeNextUp(raw: unknown): number[] {
  * Runs `work-plan export --json` and returns the parsed Export object.
  * Throws CliError on non-zero exit or unparseable output.
  */
-export async function exportJson(run: CliRunner, includeArchived = false): Promise<Export> {
-  const args = includeArchived ? ["export", "--json", "--include-archived"] : ["export", "--json"];
+export async function exportJson(
+  run: CliRunner, includeArchived = false, repo?: string,
+): Promise<Export> {
+  const args = ["export", "--json"];
+  if (includeArchived) args.push("--include-archived");
+  // An older CLI ignores --repo and returns a full export with no `scope`.
+  if (repo) args.push(`--repo=${repo}`);
   const result = await run(args);
 
   if (result.code !== 0) {

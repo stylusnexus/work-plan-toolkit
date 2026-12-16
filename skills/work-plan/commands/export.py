@@ -82,9 +82,13 @@ def _plan_badge(track, cfg, today, dead_days, stall_days, last_dates=None):
     }
 
 def run(args: list[str]) -> int:
-    flags, _ = parse_flags(args, {"--json", "--include-archived"})
+    flags, _ = parse_flags(args, {"--json", "--include-archived", "--repo"})
     if not flags.get("--json"):
-        print("usage: work-plan export --json [--include-archived]"); return 2
+        print("usage: work-plan export --json [--include-archived] [--repo=<owner/name>]"); return 2
+    # --repo (#673): do the GitHub and git work for one repo only.
+    scope = flags.get("--repo")
+    if scope is True:
+        print(json.dumps({"error": "--repo needs a value: --repo=<owner/name>"})); return 2
     try:
         cfg = load_config()
     except ConfigError as e:
@@ -104,6 +108,9 @@ def run(args: list[str]) -> int:
             if t.has_frontmatter:
                 t.meta["archived"] = True
                 tracks.append(t)
+
+    if scope:
+        tracks = [t for t in tracks if t.repo == scope]
 
     # Build repo_to_numbers: owned and cross-track references both fetch live
     # issue state and keep the issue out of the untracked bucket. Only `issues`
@@ -153,7 +160,7 @@ def run(args: list[str]) -> int:
         open_issues_by_repo = {}
     else:
         visibility = fetch_visibility_concurrent(
-            list(dict.fromkeys(tracked_repos + config_repo_slugs))
+            [scope] if scope else list(dict.fromkeys(tracked_repos + config_repo_slugs))
         )
         open_issues_by_repo = fetch_open_issues_concurrent(tracked_repos)
 
@@ -284,11 +291,12 @@ def run(args: list[str]) -> int:
             "private_path": str(private_t.path),
             "safe": issue_refs(private_t) <= issue_refs(shared_t),
         })
+    if scope:
+        tier_duplicates = [d for d in tier_duplicates if d["repo"] == scope]
 
     next_up_default = cfg.get("next_up_default")
     now = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    print(json.dumps(
-        build_export(tracks, issues_by_track, visibility, now,
+    out = build_export(tracks, issues_by_track, visibility, now,
                      references_by_track=references_by_track,
                      untracked_by_repo=untracked_by_repo,
                      config_repos=config_repos,
@@ -297,7 +305,9 @@ def run(args: list[str]) -> int:
                      next_up_default=next_up_default,
                      tier_duplicates=tier_duplicates,
                      fetch_failed_repos=fetch_failed_repos,
-                     github_rate_limit=rate_limit.export_field(budget, skip_github)),
-        indent=2,
-    ))
+                     github_rate_limit=rate_limit.export_field(budget, skip_github))
+    # Marks a partial export so the viewer merges it instead of replacing (#673).
+    if scope:
+        out["scope"] = scope
+    print(json.dumps(out, indent=2))
     return 0
