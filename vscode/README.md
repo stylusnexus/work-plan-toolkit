@@ -282,8 +282,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.26.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.26.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.26.1** — **Faster repo focus.** While one repo is focused, the viewer loads that repo only. Update the CLI to get the speed-up.
 - **v0.26.0** — **Open pull requests, and a plan that stays current.** A new read-only **Pull Requests** view sits between Tracks and Plans (it needs a CLI with `list-prs`). The new `workPlan.sharedPlanSyncInterval` setting (off by default) pulls the shared plan on a timer. Mermaid is updated to 12.4.1.
 - **v0.25.2** — **Pick lists show text as written.** Issue titles, track names and milestones in pick lists can no longer draw a theme icon.
 - **v0.25.1** — **Safer display of issue, track and plan text.** Hover text and numbers from your data are escaped or checked before they are shown, Next Up entries must be valid issue numbers, and the viewer ignores actions from a view that has been replaced. Update the CLI for the matching export check.

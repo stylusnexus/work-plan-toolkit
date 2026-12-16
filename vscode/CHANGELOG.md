@@ -6,6 +6,14 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.26.1] - 2026-12-16
+
+### Changed
+
+- **Faster repo focus.** While one repo is focused, the viewer loads that repo
+  only. The other repos keep their last loaded data until you leave the focus.
+  It needs the matching CLI; an older CLI still loads every repo.
+
 ## [0.26.0] - 2026-12-16
 
 ### Added
