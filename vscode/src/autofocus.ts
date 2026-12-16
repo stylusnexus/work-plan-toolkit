@@ -16,6 +16,15 @@ export function lensShouldApply(current: LensSource, incoming: LensSource): bool
   return !(incoming === "auto" && current === "user");
 }
 
+/** workspaceState key: the repo auto-focus last resolved for this workspace. */
+export const FOCUSED_REPO_KEY = "workPlan.focusedRepo";
+
+/** The slug to focus before the folder lookup answers, so startup never draws
+ *  every repo first (#681). Null when auto-focus is off or nothing is stored. */
+export function startupFocus(enabled: boolean, remembered: unknown): string | null {
+  return enabled && typeof remembered === "string" && remembered ? remembered : null;
+}
+
 /**
  * Resolve the GitHub slug to auto-focus from a list of workspace folder paths:
  * the first folder that maps to a configured repo *with* a github slug wins.

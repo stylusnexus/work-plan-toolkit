@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import type { CliResult, CliRunner, CliRunOpts } from "./cli.ts";
 import { whichRepo } from "./cli.ts";
-import { lensShouldApply, pickAutoFocusSlug } from "./autofocus.ts";
+import { lensShouldApply, pickAutoFocusSlug, startupFocus } from "./autofocus.ts";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -134,5 +134,13 @@ describe("pickAutoFocusSlug", () => {
     const { run, calls } = cwdRunner({});
     await pickAutoFocusSlug(run, ["/a", "/b"]);
     assert.deepEqual(calls.map(c => c.cwd), ["/a", "/b"]);
+  });
+});
+
+describe("startupFocus (#681)", () => {
+  test("uses the stored repo only when auto-focus is on", () => {
+    assert.equal(startupFocus(true, "org/repo"), "org/repo");
+    assert.equal(startupFocus(false, "org/repo"), null);
+    assert.equal(startupFocus(true, undefined), null);
   });
 });

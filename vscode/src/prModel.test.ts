@@ -120,6 +120,17 @@ describe("PrStore + prRows", () => {
     assert.equal(calls(), 2);
   });
 
+  test("peek says what can be shown before a fetch returns (#681)", async () => {
+    const { store } = make([list(), list()]);
+    assert.deepEqual(store.peek("wp"), { entry: null, due: true });
+    await store.load("wp");
+    assert.equal(store.peek("wp").due, false);
+    store.refresh();
+    const stale = store.peek("wp");
+    assert.equal(stale.due, true);
+    assert.equal(stale.entry?.prs.length, 1);
+  });
+
   test("empty list says so", async () => {
     const { store } = make([list({ prs: [], total_count: 0 })]);
     assert.deepEqual(await texts(store), ["No open pull requests."]);

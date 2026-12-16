@@ -40,12 +40,19 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
       return repos.map((r): PrNode => ({ kind: "repo", ...r }));
     }
     if (element.kind !== "repo") return [];
-    const entry = await vscode.window.withProgress(
-      { location: { viewId: "workPlan.prs" } },
-      () => this.store.load(element.repoKey),
-    );
+    // VS Code keeps the old list on screen while getChildren waits, so answer at
+    // once and redraw when the fetch returns (#681).
+    const { entry, due } = this.store.peek(element.repoKey);
+    if (due) {
+      void vscode.window
+        .withProgress({ location: { viewId: "workPlan.prs" } }, () => this.store.load(element.repoKey))
+        .then(() => this.rerender());
+    }
     this.onLoaded();
-    return prRows(entry, this.store.pausedUntil()).map((row) => ({ ...row, slug: element.slug, repoKey: element.repoKey }));
+    const rows: PrRow[] = due && !entry
+      ? [{ kind: "message", text: "Loading pull requests…", icon: "loading~spin" }]
+      : prRows(entry, this.store.pausedUntil());
+    return rows.map((row) => ({ ...row, slug: element.slug, repoKey: element.repoKey }));
   }
 
   getTreeItem(node: PrNode): vscode.TreeItem {
