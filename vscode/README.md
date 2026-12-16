@@ -175,7 +175,7 @@ On an **archived** track, right-click gives **Open Track File (.md)**, **Restore
 A list of **open pull requests**, between Tracks and Plans, grouped by repo. It uses your existing `gh` sign-in. It is read-only.
 
 - **Loading.** A repo loads when you expand it. The focused repo, or the only repo, expands itself. With a repo focus on, only that repo is listed. Only repos registered in your config with a GitHub slug are listed.
-- **Rows.** The title, then `#number · status`. The status is the first match of: **Draft**, **Conflicts**, **Checks failing**, **Changes requested**, **Checks running**, **Review needed**, **Checks passed**, **Open** (no checks). Each status has its own icon shape.
+- **Rows.** The status, then the title, then `#number`. The status is the first match of: **Draft**, **Conflicts**, **Checks failing**, **Changes requested**, **Checks running**, **Review needed**, **Checks passed**, **Open** (no checks). Each status has its own icon shape.
 - **Order.** By status (Conflicts first, drafts last), then most recently updated.
 - **Details.** Hover for the author, branches, updated time and linked issues.
 - **Actions.** Click or press Enter to open on GitHub. Right-click for **Open** or **Copy Link**. The title bar has **Refresh**. There is no automatic polling.
