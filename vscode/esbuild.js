@@ -19,33 +19,29 @@ const buildOptions = {
 };
 
 /**
- * Copy the Mermaid UMD bundle into dist/ so it ships in the VSIX.
+ * Build dist/mermaid.min.js: one classic <script> file that sets a global
+ * `mermaid`. We bundle it from node_modules instead of copying mermaid's
+ * prebuilt UMD file, because that file has its own copy of DOMPurify baked in
+ * and a dependency update cannot reach it.
  *
- * We ship mermaid.min.js (UMD, self-contained, ~3.3 MB) — the single file
- * that exposes a global `mermaid` object when loaded via a classic <script> tag.
- * This avoids shipping the 160+ ESM chunk files required by the ESM build.
- *
- * The file lands in dist/ which is already gitignored — it must NOT be committed.
+ * dist/ is gitignored, so the file must NOT be committed.
  */
-function copyMermaid() {
-  const src = path.join(
-    __dirname,
-    "node_modules",
-    "mermaid",
-    "dist",
-    "mermaid.min.js"
-  );
-  const destDir = path.join(__dirname, "dist");
-  const dest = path.join(destDir, "mermaid.min.js");
-
-  if (!fs.existsSync(destDir)) {
-    fs.mkdirSync(destDir, { recursive: true });
-  }
-
-  fs.copyFileSync(src, dest);
-  const stat = fs.statSync(dest);
+async function buildMermaid() {
+  const outfile = path.join(__dirname, "dist", "mermaid.min.js");
+  await esbuild.build({
+    stdin: {
+      contents: 'import mermaid from "mermaid"; globalThis.mermaid = mermaid;',
+      resolveDir: __dirname,
+    },
+    bundle: true,
+    minify: true,
+    format: "iife",
+    platform: "browser",
+    outfile,
+  });
+  const stat = fs.statSync(outfile);
   console.log(
-    `Mermaid bundle copied: dist/mermaid.min.js (${(stat.size / 1024 / 1024).toFixed(1)} MB, UMD)`
+    `Mermaid bundle built: dist/mermaid.min.js (${(stat.size / 1024 / 1024).toFixed(1)} MB)`
   );
 }
 
@@ -53,11 +49,11 @@ async function main() {
   if (watch) {
     const ctx = await esbuild.context(buildOptions);
     await ctx.watch();
-    copyMermaid();
+    await buildMermaid();
     console.log("Watching for changes...");
   } else {
     await esbuild.build(buildOptions);
-    copyMermaid();
+    await buildMermaid();
     console.log(`Build complete (${production ? "production" : "development"})`);
   }
 }
