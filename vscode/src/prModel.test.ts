@@ -120,6 +120,17 @@ describe("PrStore + prRows", () => {
     assert.equal(calls(), 2);
   });
 
+  test("refreshing one repo leaves the others cached", async () => {
+    const { store, calls } = make([list(), list(), list()]);
+    await store.load("wp");
+    await store.load("other");
+    store.refresh("wp");
+    await store.load("other");
+    assert.equal(calls(), 2);
+    await store.load("wp");
+    assert.equal(calls(), 3);
+  });
+
   test("empty list says so", async () => {
     const { store } = make([list({ prs: [], total_count: 0 })]);
     assert.deepEqual(await texts(store), ["No open pull requests."]);

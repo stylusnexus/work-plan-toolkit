@@ -157,9 +157,11 @@ export class PrStore {
     return own === null && exp === null ? null : Math.max(own ?? 0, exp ?? 0);
   }
 
-  refresh(): void {
-    for (const key of this.entries.keys()) this.stale.add(key);
-    this.inFlight.clear();
+  /** Re-fetch one repo, or every repo when no key is given. */
+  refresh(repoKey?: string): void {
+    for (const key of repoKey === undefined ? this.entries.keys() : [repoKey]) this.stale.add(key);
+    if (repoKey === undefined) this.inFlight.clear();
+    else this.inFlight.delete(repoKey);
   }
 
   load(repoKey: string): Promise<PrEntry | null> {
