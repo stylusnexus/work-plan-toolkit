@@ -6,6 +6,23 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.26.0] - 2026-12-16
+
+### Added
+
+- **Pull Requests view.** A read-only list between Tracks and Plans shows each
+  repo's open pull requests as `status · title  #number`. It needs a CLI with
+  `list-prs`; with an older CLI, the view asks you to update it.
+- **Timed pull of the shared plan.** `workPlan.sharedPlanSyncInterval` (off by
+  default) pulls teammates' plan changes every 5 minutes, 15 minutes or hour.
+  It only fast-forwards the plan branch, and takes turns with the extension's
+  own commands.
+
+### Changed
+
+- **Updated the graph library** to Mermaid 12.4.1, and updated development
+  dependencies.
+
 ## [0.25.2] - 2026-12-03
 
 ### Fixed

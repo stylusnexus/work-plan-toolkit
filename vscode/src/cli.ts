@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import type { Export, Issue, IssueDep, PlanStatus } from "./model.ts";
+import type { Export, Issue, IssueDep, PlanStatus, PrList } from "./model.ts";
 
 // ---------------------------------------------------------------------------
 // Core types — the injectable seam between cli.ts and extension.ts
@@ -11,7 +11,11 @@ export type CliResult = { code: number; stdout: string; stderr: string };
 /** Per-invocation options. `cwd` targets a specific directory — used by the
  *  repo auto-focus probe (#357), which runs `which-repo` from each workspace
  *  folder. Omitted → the CLI runs in the extension host's default cwd. */
-export type CliRunOpts = { cwd?: string };
+export type CliRunOpts = {
+  cwd?: string;
+  /** Extra environment variables, added to the inherited ones. */
+  env?: Record<string, string>;
+};
 
 /** Injectable runner — real spawn in production, fake in tests. A fake that
  *  ignores `opts` (i.e. `(args) => …`) stays assignable, so existing callers and
@@ -110,7 +114,11 @@ export function makeSpawnRunner(
     return new Promise((resolve, reject) => {
       // cwd: undefined keeps spawn's default (the extension host's cwd), so
       // callers that omit opts are unaffected.
-      const child = spawn(cliPath, args, { shell: false, cwd: opts?.cwd });
+      const child = spawn(cliPath, args, {
+        shell: false,
+        cwd: opts?.cwd,
+        env: opts?.env ? { ...process.env, ...opts.env } : undefined,
+      });
       let stdout = "";
       let stderr = "";
       // A non-ENOENT spawn error (EPERM, signal abort) can emit both "error" and
@@ -301,6 +309,32 @@ export async function listRepoOpenIssues(
   }
 
   return parsed as RepoOpenIssues;
+}
+
+/**
+ * Runs `work-plan list-prs --repo=<key> --json` (#663). Returns "outdated" when
+ * the installed CLI has no list-prs. A structured failure (error set) is
+ * returned even on a non-zero exit; anything else throws CliError.
+ */
+export async function listPrs(run: CliRunner, repoKey: string): Promise<PrList | "outdated"> {
+  const args = ["list-prs", `--repo=${repoKey}`, "--json"];
+  const result = await run(args);
+  if (result.code !== 0 && /unknown subcommand 'list-prs'/.test(result.stderr)) return "outdated";
+
+  let parsed: PrList | null = null;
+  try {
+    parsed = JSON.parse(result.stdout) as PrList;
+  } catch {
+    // Handled below.
+  }
+  if (parsed && Array.isArray(parsed.prs) && (result.code === 0 || parsed.error)) return parsed;
+  throw new CliError({
+    message: `work-plan list-prs failed (exit ${result.code}): ${(result.stderr || result.stdout).trim().slice(0, 200)}`,
+    args,
+    code: result.code,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  });
 }
 
 /**

@@ -16,6 +16,8 @@ The human face of the [`work-plan`](https://github.com/stylusnexus/work-plan-too
 - An **"Untracked" bucket** under each repo: open GitHub issues that no track references — click to open on GitHub, or right-click to slot one into a track. For a **registered repo with no tracks** (whose issues `export` doesn't pull automatically), a **Fetch open issues** affordance under the repo pulls them on demand (#303) and renders them as that repo's Untracked bucket — also available as a right-click on the repo to refresh.
 - **Auto-slot suggestions (#241, opt-in).** Right-click the **Untracked** bucket (or a repo) → **Suggest Tracks for Untracked Issues (with AI)…** scans the repo and opens Claude Code with the prompt ready (or copies it to the clipboard for other agents; the Work Plan output channel shows it and the answers path); once your agent writes the suggestions JSON to that path, and a **Suggested** sub-bucket (high-confidence, clear-margin) and a **Needs review** sub-bucket (lower-confidence / close calls) appear under Untracked. A **Suggested** issue is a one-click **Accept** (pick/confirm the track, then it's slotted with a compare-and-swap staleness guard so a track that changed since the scan re-offers instead of clobbering); a **Needs review** issue just opens the issue. **Accept All** and **Dismiss** / **Dismiss All** round it out. Each item leads with the rationale + target track; the confidence percentage lives in the tooltip. No Claude session? **Suggest Tracks for Untracked Issues (offline, no AI)…** (#373) scores matches locally (milestone / label / keyword overlap) and fills the buckets immediately — flagged "heuristic" and lower-trust, but it works standalone. Running a scan is the opt-in; tune the one-click cutoff with `workPlan.autoSlotConfidenceThreshold` (default 0.7).
 - A **read-only tier-duplicate advisory** (#361): if a track is left in *both* a repo's shared `.work-plan/` and the private notes tier (a stray copy after promotion), a ⚠ row appears under the repo — `N tracks duplicated across tiers` — naming the `dedupe-tiers` command to resolve it (with a safe-vs-needs-review breakdown in the tooltip). It surfaces a condition that otherwise only warns to stderr; the actual cleanup stays in the CLI, so the viewer never deletes anything.
+- A **Pull Requests** view between Tracks and Plans: each repo's open pull requests with one status word per row, read-only ([details](#pull-requests-view)).
+- A **timed pull of the shared plan** (off by default, `workPlan.sharedPlanSyncInterval`): fetches teammates' plan changes and fast-forwards the plan branch only.
 
 **Act** — every action runs the CLI under the hood:
 
@@ -170,6 +172,18 @@ On an **archived** track, right-click gives **Open Track File (.md)**, **Restore
 
 (On an **Untracked** bucket item, right-click gives **Add Untracked Issue to Track** — file a loose issue into a track.)
 
+### Pull Requests view
+
+A list of **open pull requests**, between Tracks and Plans, grouped by repo. It uses your existing `gh` sign-in. It is read-only.
+
+- **Loading.** A repo loads when you expand it. The focused repo, or the only repo, expands itself. With a repo focus on, only that repo is listed. Only repos registered in your config with a GitHub slug are listed.
+- **Rows.** The status, then the title, then `#number`. The status is the first match of: **Draft**, **Conflicts**, **Checks failing**, **Changes requested**, **Checks running**, **Review needed**, **Checks passed**, **Open** (no checks). Each status has its own icon shape.
+- **Order.** By status (Conflicts first, drafts last), then most recently updated.
+- **Details.** Hover for the author, branches, updated time and linked issues.
+- **Actions.** Click or press Enter to open on GitHub. Right-click for **Open** or **Copy Link**. The title bar has **Refresh**. There is no automatic polling.
+- **Limits.** The list holds the 50 most recently updated; a last row links to the rest on GitHub. While GitHub's rate limit is low, loaded rows stay and the view shows when it resumes.
+- **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.
+
 ### Plans view
 
 A second tree below the Tracks view, in the same Work Plan container. Where the Tracks view is about *issues*, the Plans view is about *documents* — the plan/spec docs in your repos and their `plan-status` health. Its reason to exist is to catch the plans that **started executing and then drifted off** — half-built work scattered across repos that no issue-tracker view surfaces. It's read-only except for a few **frontmatter-only** writes (Confirm Verdict, Acknowledge & Save to Doc, Stamp Baseline) and the archive/restore moves, below.
@@ -228,6 +242,7 @@ Before any write into a **public** (or unknown-visibility) repo, a **"Write anyw
 | `workPlan.expandReposByDefault` | `false` | Expand all repo groups on load (a single-repo workspace always expands). |
 | `workPlan.autoFocusRepo` | `false` | When the open workspace folder is a configured repo, default the Tracks lens to that repo (resolved by clone path, then git remote) so you don't read another repo's issues by accident. **Off by default — the Tracks view shows every repo.** A manual lens choice always wins, and the **Select View → Focus current repo / Display all repos** toggle flips scoping any time — and rewrites this setting to match, so your last choice becomes the default. |
 | `workPlan.autoRefreshInterval` | `0` (off) | Re-poll the CLI silently in the background. Options: 0 (off), 30 s, 60 s, 5 min, 15 min. Useful when teammates are pushing shared-track changes and you want the tree to stay current without manual refreshes. A poll that comes due while a refresh is still running is skipped rather than queued, and the dependency graph only redraws when what it shows actually changed. |
+| `workPlan.sharedPlanSyncInterval` | `0` (off) | Run **Sync Shared Plan** for each repo on a timer: 0 (off), 5 min, 15 min or 1 hour. It fast-forwards the shared plan branch only, never your code branch, and leaves uncommitted or diverged plan edits alone. It runs while the window is focused and the Tracks view or the detail panel is visible. Problems go to the Work Plan output channel, not pop-ups. |
 | `workPlan.showNextUpPreset` | `true` | Show the active next-up ranking preset in the track detail panel (hidden when the track has none). |
 | `workPlan.stallDays` | `"match"` | Plans view staleness window: `match` (follow the CLI's threshold) or a fixed 14 / 30 / 45 / 60 / 90 days. |
 | `workPlan.plansAutoRefresh` | `true` | Re-scan a scanned repo's plans when its git activity changes, instead of waiting for a manual Refresh. |
@@ -267,8 +282,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.25.2 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.26.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.26.0** — **Open pull requests, and a plan that stays current.** A new read-only **Pull Requests** view sits between Tracks and Plans (it needs a CLI with `list-prs`). The new `workPlan.sharedPlanSyncInterval` setting (off by default) pulls the shared plan on a timer. Mermaid is updated to 12.4.1.
 - **v0.25.2** — **Pick lists show text as written.** Issue titles, track names and milestones in pick lists can no longer draw a theme icon.
 - **v0.25.1** — **Safer display of issue, track and plan text.** Hover text and numbers from your data are escaped or checked before they are shown, Next Up entries must be valid issue numbers, and the viewer ignores actions from a view that has been replaced. Update the CLI for the matching export check.
 - **v0.25.0** — **Cheaper, calmer refreshes.** A refresh now costs about 50 GitHub requests instead of 500–1,000, background refreshes merge instead of piling up, and below 250 requests left the viewer pauses automatic refreshes until the limit resets while keeping the issue data you have. Also tightens symlink and push-approval checks. Works with the current CLI; update the CLI for the full effect.

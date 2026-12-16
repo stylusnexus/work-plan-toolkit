@@ -13,7 +13,10 @@ export const RATE_LIMIT_LOW_THRESHOLD = 250;
  * Epoch ms until which background refreshes should pause, or null when they may
  * run. Paused only while the reset time is still in the future.
  */
-export function pausedUntilMs(exp: Export | null | undefined, nowMs: number): number | null {
+export function pausedUntilMs(
+  exp: Pick<Export, "github_rate_limit"> | null | undefined,
+  nowMs: number,
+): number | null {
   const rl = exp?.github_rate_limit;
   if (!rl) return null;
   if (!rl.skipped && !(rl.remaining < RATE_LIMIT_LOW_THRESHOLD)) return null;
@@ -22,11 +25,11 @@ export function pausedUntilMs(exp: Export | null | undefined, nowMs: number): nu
 }
 
 /** Plain-words status note with the reset time in local time. */
-export function pausedNote(untilMs: number): string {
+export function pausedNote(untilMs: number, what = "issue data"): string {
   const d = new Date(untilMs);
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
-  return `GitHub rate limit low — issue data paused until ${hh}:${mm}`;
+  return `GitHub rate limit low — ${what} paused until ${hh}:${mm}`;
 }
 
 /**

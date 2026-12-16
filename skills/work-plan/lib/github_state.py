@@ -4,6 +4,7 @@ import re
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Iterable, Optional
 
 from lib import rate_limit
@@ -324,7 +325,11 @@ def fetch_issues_concurrent(jobs: Iterable[tuple], max_workers: int = MAX_FETCH_
 
 
 # A closing keyword followed by this issue's reference, as GitHub reads it.
-_CLOSING_RE = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:{repo}\b)?#{num}\b"
+_CLOSING_KEYWORD = r"\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+"
+_CLOSING_RE = _CLOSING_KEYWORD + r"(?:{repo}\b)?#{num}\b"
+# The same keywords followed by any reference: `#12` or `owner/name#12`.
+_CLOSING_ANY_RE = re.compile(
+    _CLOSING_KEYWORD + r"([\w.-]+/[\w.-]+)?#(\d+)\b", re.IGNORECASE)
 
 
 def _has_review_pr(node: dict) -> bool:
@@ -591,6 +596,106 @@ def fetch_open_issues(repo: str, limit: int = 1000) -> Optional[list[dict]]:
         return json.loads(proc.stdout)
     except json.JSONDecodeError:
         return None
+
+
+# One query per repo; measured at 1 rate-limit point (#663).
+_GQL_OPEN_PRS = (
+    "query($owner: String!, $name: String!) {"
+    " rateLimit { limit remaining resetAt }"
+    " repository(owner: $owner, name: $name) {"
+    " pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {"
+    " totalCount"
+    " nodes { number title url author { login } isDraft headRefName baseRefName"
+    " updatedAt reviewDecision mergeable body"
+    " closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }"
+    " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
+    " } } } }"
+)
+
+_CHECK_STATES = {"SUCCESS": "passing", "FAILURE": "failing", "ERROR": "failing",
+                 "PENDING": "running", "EXPECTED": "running"}
+
+
+def _closes_issues(node: dict, repo: str) -> list:
+    """Issues a PR closes, as [{repo, number}]. GitHub links them only for PRs
+    into the default branch, so the body is parsed too (PRs into `dev`)."""
+    refs = [((ref.get("repository") or {}).get("nameWithOwner") or repo, ref.get("number"))
+            for ref in (node.get("closingIssuesReferences") or {}).get("nodes") or [] if ref]
+    refs += [(m.group(1) or repo, int(m.group(2)))
+             for m in _CLOSING_ANY_RE.finditer(node.get("body") or "")]
+    seen, out = set(), []
+    for ref_repo, number in refs:
+        key = (ref_repo.lower(), number)
+        if number is None or key in seen:
+            continue
+        seen.add(key)
+        out.append({"repo": repo if ref_repo.lower() == repo.lower() else ref_repo,
+                    "number": number})
+    return out
+
+
+def _normalize_pr(node: dict, repo: str) -> dict:
+    commits = (node.get("commits") or {}).get("nodes") or []
+    rollup = ((commits[0] or {}).get("commit") or {}).get("statusCheckRollup") if commits else None
+    return {
+        "number": node.get("number"),
+        "title": node.get("title") or "",
+        "url": node.get("url"),
+        "author": (node.get("author") or {}).get("login"),
+        "is_draft": bool(node.get("isDraft")),
+        "head_ref": node.get("headRefName"),
+        "base_ref": node.get("baseRefName"),
+        "updated_at": node.get("updatedAt"),
+        "review_decision": node.get("reviewDecision"),
+        "checks": _CHECK_STATES.get((rollup or {}).get("state")),
+        "mergeable": node.get("mergeable"),
+        "closes_issues": _closes_issues(node, repo),
+    }
+
+
+def _rate_limit_field(raw) -> Optional[dict]:
+    """The query's own `rateLimit` block in the export's `github_rate_limit` shape."""
+    try:
+        reset = datetime.strptime(raw["resetAt"], "%Y-%m-%dT%H:%M:%SZ")
+        budget = {"remaining": int(raw["remaining"]), "limit": int(raw["limit"]),
+                  "reset_epoch": int(reset.replace(tzinfo=timezone.utc).timestamp())}
+    except (KeyError, TypeError, ValueError):
+        return None
+    return rate_limit.export_field(budget, False)
+
+
+def fetch_open_prs(repo: str) -> tuple:
+    """The 50 most recently updated OPEN pull requests of `repo`. Never raises.
+
+    Returns (result, None) on success, else (None, kind) with kind one of
+    "config" (bad slug), "rate_limit" or "fetch" — a failure is never an empty
+    list. Any GraphQL error fails the whole call: a partly filled answer could
+    show a failing pull request as merely "Open".
+    """
+    if not _valid_repo(repo):
+        return None, "config"
+    owner, name = repo.split("/", 1)
+    try:
+        proc = _gh_run(["gh", "api", "graphql", "-f", "query=" + _GQL_OPEN_PRS,
+                        "-f", "owner=" + owner, "-f", "name=" + name])
+        if _is_rate_limited(proc):
+            return None, "rate_limit"
+        data = json.loads(proc.stdout)
+        if _is_rate_limited(data):
+            return None, "rate_limit"
+        if proc.returncode != 0 or data.get("errors"):
+            return None, "fetch"
+        conn = data["data"]["repository"]["pullRequests"]
+        prs = [_normalize_pr(n, repo) for n in conn["nodes"] if n]
+        total = int(conn["totalCount"])
+    except Exception:
+        return None, "fetch"
+    return {
+        "prs": prs,
+        "total_count": total,
+        "truncated": total > len(conn["nodes"]),
+        "github_rate_limit": _rate_limit_field(data["data"].get("rateLimit")),
+    }, None
 
 
 def fetch_milestones(repo: str) -> Optional[list[dict]]:

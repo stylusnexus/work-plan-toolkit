@@ -195,6 +195,35 @@ export interface ConfigRepo {
   visibility: "PUBLIC" | "PRIVATE" | null;
 }
 
+/** One open pull request from `work-plan list-prs` (#663). */
+export interface PullRequest {
+  number: number;
+  title: string;
+  url: string;
+  author: string | null;
+  is_draft: boolean;
+  head_ref: string;
+  base_ref: string;
+  updated_at: string;
+  review_decision: string | null;
+  /** Rolled-up check result; null when the PR has no checks. */
+  checks: "passing" | "failing" | "running" | null;
+  mergeable: string;
+  closes_issues: { repo: string; number: number }[];
+}
+
+/** The `work-plan list-prs` answer (#663). */
+export interface PrList {
+  repo_key: string;
+  repo: string | null;
+  prs: PullRequest[];
+  total_count: number;
+  truncated: boolean;
+  error: string | null;
+  error_kind: "config" | "fetch" | "rate_limit" | null;
+  github_rate_limit: GithubRateLimit | null;
+}
+
 /**
  * A track that exists in BOTH a repo's shared `.work-plan/` tier and the private
  * `notes_root` tier (#361) — a private copy left behind after promotion. The CLI

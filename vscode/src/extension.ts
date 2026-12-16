@@ -6,7 +6,7 @@ import {
   checkAuth, summariseAuthError, CliError,
   isAlreadyExistsError,
   notesVcsStatus, notesVcsRun, notesVcsUndo, suggestNextUp,
-  autoTriageScan, doctorScan, doctorReport,
+  autoTriageScan, doctorScan, doctorReport, listPrs,
 } from "./cli.ts";
 import type { NotesVcsStatus, AuthState, DoctorFinding } from "./cli.ts";
 import { SNAPSHOT_KEY } from "./authCache.ts";
@@ -17,6 +17,9 @@ import { buildDoctorStatus, diagnosticsToast, formatDiagnostics } from "./doctor
 import { pickAutoFocusSlug } from "./autofocus.ts";
 import { WorkPlanTreeProvider } from "./tree.ts";
 import { PlansProvider } from "./plansTree.ts";
+import { PrProvider } from "./prTree.ts";
+import type { PrNode } from "./prTree.ts";
+import { PrStore, prPausedNote, prUrl } from "./prModel.ts";
 import { ackKey, unregisteredTrackRepos, LEGEND, archivableSelection, selectedDocNodes, isStalledForDisplay } from "./planModel.ts";
 import type { Lens, TrackNode, UntrackedIssueNode, UntrackedGroupNode, RepoNode, SuggestedIssueNode, SuggestedGroupNode } from "./tree.ts";
 import type { Track, Issue, PlanDoc } from "./model.ts";
@@ -31,7 +34,7 @@ import { availableLenses, describeView } from "./webview/lenses.ts";
 import { exportCarriesLabels, isLabelQuery, parseSearchQuery, searchIssues } from "./webview/search.ts";
 import { SearchPanel } from "./webview/searchPanel.ts";
 import type { TrackSort } from "./tree.ts";
-import { parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
+import { gateRunner, makeTimedSync, parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
 import { executeWrite } from "./write.ts";
 import type { ConfirmPrompt, WriteOutcome } from "./write.ts";
 import { resolveContainedFile } from "./pathSafety.ts";
@@ -47,7 +50,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const cliPath = vscode.workspace
     .getConfiguration("workPlan")
     .get<string>("cliPath", "work-plan");
-  const runner = makeSpawnRunner(cliPath);
+  // Commands wait for a running timed pull, and it skips while they run (#662).
+  const gate = gateRunner(makeSpawnRunner(cliPath));
+  const runner = gate.run;
 
   // -------------------------------------------------------------------------
   // Wire up the tree provider.
@@ -4184,6 +4189,56 @@ export function activate(context: vscode.ExtensionContext): void {
   });
   context.subscriptions.push(plansView);
 
+  // -------------------------------------------------------------------------
+  // Pull Requests view (#663): read-only; a repo loads when expanded. No polling.
+  // -------------------------------------------------------------------------
+
+  const prStore = new PrStore(
+    (repoKey) => listPrs(runner, repoKey),
+    () => provider.rateLimitPausedUntil,
+  );
+  const syncPrMessage = (): void => {
+    const until = prStore.pausedUntil();
+    prView.message = until === null ? undefined : prPausedNote(until);
+  };
+  const prProvider = new PrProvider(
+    prStore,
+    () => provider.rawExport,
+    () => (provider.activeLens.kind === "repo" ? provider.activeLens.repo : undefined),
+    syncPrMessage,
+  );
+  const prView = vscode.window.createTreeView("workPlan.prs", {
+    treeDataProvider: prProvider,
+  });
+
+  const openOnGitHub = (url: string | null): void => {
+    if (!url) return;
+    void vscode.env.openExternal(vscode.Uri.parse(url)).then(undefined, (err: unknown) => {
+      vscode.window.showErrorMessage(`Work Plan: Failed to open GitHub — ${String(err)}`);
+    });
+  };
+  const prNodeUrl = (n?: PrNode): string | null =>
+    n?.kind === "pr" ? prUrl(n.slug, n.pr.number) : null;
+
+  context.subscriptions.push(
+    prView,
+    provider.onDidChangeTreeData(() => {
+      syncPrMessage();
+      prProvider.rerender();
+    }),
+    vscode.commands.registerCommand("workPlan.prs.refresh", () => prProvider.refresh()),
+    vscode.commands.registerCommand("workPlan.prs.open", (n?: PrNode) => openOnGitHub(prNodeUrl(n))),
+    vscode.commands.registerCommand("workPlan.prs.copyLink", async (n?: PrNode) => {
+      const url = prNodeUrl(n);
+      if (url) await vscode.env.clipboard.writeText(url);
+    }),
+    // The clickable message rows: update the CLI, or see the rest on GitHub.
+    vscode.commands.registerCommand("workPlan.prs.follow", (n?: PrNode) => {
+      if (n?.kind !== "message") return;
+      openOnGitHub(n.action === "update" ? TOOLKIT_URL : prUrl(n.slug));
+    }),
+  );
+
   // Time-relative staleness re-evaluation (#287): a plan crosses the stall
   // threshold purely as days pass, with no git event to trigger a re-scan. The
   // cached docs carry `manifest_last_touched`; the render path re-derives
@@ -4356,6 +4411,33 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   restartAutoRefresh();
+
+  // Timed pull of the shared plan (#662). Off by default. Skipped, not queued,
+  // while the window is unfocused or no Work Plan view is visible.
+  const timedSync = makeTimedSync(gate.timed, (line) => outputChannel.appendLine(line));
+  let sharedSyncTimer: ReturnType<typeof setInterval> | undefined;
+  const restartSharedSync = (): void => {
+    clearInterval(sharedSyncTimer);
+    const intervalSecs = vscode.workspace
+      .getConfiguration("workPlan")
+      .get<number>("sharedPlanSyncInterval", 0);
+    if (intervalSecs <= 0) return;
+    sharedSyncTimer = setInterval(() => {
+      if (!isBackgroundActive()) return;
+      void timedSync(provider.rawExport?.repos ?? []).then((moved) => {
+        if (moved) requestBackgroundRefresh("catchup");
+      });
+    }, intervalSecs * 1000);
+  };
+
+  restartSharedSync();
+
+  context.subscriptions.push(
+    { dispose: () => clearInterval(sharedSyncTimer) },
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("workPlan.sharedPlanSyncInterval")) restartSharedSync();
+    }),
+  );
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {

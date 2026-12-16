@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.25.2",
+  "version": "0.26.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -55,6 +55,10 @@
           "name": "Tracks"
         },
         {
+          "id": "workPlan.prs",
+          "name": "Pull Requests"
+        },
+        {
           "id": "workPlan.plans",
           "name": "Plans",
           "visibility": "collapsed"
@@ -105,6 +109,27 @@
         "title": "Open Settings",
         "category": "Work Plan",
         "icon": "$(gear)"
+      },
+      {
+        "command": "workPlan.prs.refresh",
+        "title": "Refresh Pull Requests",
+        "category": "Work Plan",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "workPlan.prs.open",
+        "title": "Open",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.prs.copyLink",
+        "title": "Copy Link",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.prs.follow",
+        "title": "Follow Pull Requests Link",
+        "category": "Work Plan"
       },
       {
         "command": "workPlan.plans.refresh",
@@ -530,6 +555,11 @@
           "command": "workPlan.plans.toggleAcknowledged",
           "when": "view == workPlan.plans",
           "group": "1_view@1"
+        },
+        {
+          "command": "workPlan.prs.refresh",
+          "when": "view == workPlan.prs",
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [
@@ -747,6 +777,16 @@
           "command": "workPlan.plans.archiveAllShipped",
           "when": "view == workPlan.plans && viewItem =~ /workPlanPlansRepo/",
           "group": "4_archive"
+        },
+        {
+          "command": "workPlan.prs.open",
+          "when": "view == workPlan.prs && viewItem == workPlanPr",
+          "group": "1_open@1"
+        },
+        {
+          "command": "workPlan.prs.copyLink",
+          "when": "view == workPlan.prs && viewItem == workPlanPr",
+          "group": "1_open@2"
         }
       ],
       "workPlan.trackMore": [
@@ -879,6 +919,18 @@
         {
           "command": "workPlan.dismissAllSuggestions",
           "when": "false"
+        },
+        {
+          "command": "workPlan.prs.open",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.copyLink",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.prs.follow",
+          "when": "false"
         }
       ]
     },
@@ -958,6 +1010,24 @@
           ],
           "description": "Auto-refresh interval in seconds (0 = off). Silently re-polls the CLI in the background — useful when teammates are pushing shared-track changes."
         },
+        "workPlan.sharedPlanSyncInterval": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "enum": [
+            0,
+            300,
+            900,
+            3600
+          ],
+          "enumDescriptions": [
+            "Off — use Sync Shared Plan by hand",
+            "Every 5 minutes",
+            "Every 15 minutes",
+            "Every hour"
+          ],
+          "description": "Pull teammates' shared-plan changes on a timer, in seconds (0 = off). Fast-forwards the plan branch only; never touches your code branch or unfinished plan edits. Runs while the window is focused and the Tracks view or a detail panel is visible."
+        },
         "workPlan.showNextUpPreset": {
           "type": "boolean",
           "default": true,
@@ -1016,17 +1086,21 @@
     "vscode:prepublish": "npm run build"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "@types/vscode": "^1.90.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.0",
-    "ovsx": "^1.3.0",
+    "ovsx": "^1.5.0",
     "typescript": "^5.8.0"
   },
   "dependencies": {
-    "mermaid": "^12.3.0"
+    "mermaid": "^12.4.1"
   },
   "overrides": {
     "minimatch": "^11.0.5"
+  },
+  "allowScripts": {
+    "@vscode/vsce-sign@2.1.1": true,
+    "esbuild@0.28.2": true
   }
 }
