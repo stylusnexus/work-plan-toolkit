@@ -118,7 +118,7 @@
       },
       {
         "command": "workPlan.prs.refreshRepo",
-        "title": "Fetch PRs",
+        "title": "Refresh PRs",
         "category": "Work Plan"
       },
       {
