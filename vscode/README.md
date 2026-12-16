@@ -179,7 +179,7 @@ A list of **open pull requests**, between Tracks and Plans, grouped by repo. It 
 - **Loading.** A repo loads when you expand it, and shows a loading row until the reply arrives. The focused repo, or the only repo, expands itself. With a repo focus on, only that repo is listed. Only repos registered in your config with a GitHub slug are listed.
 - **Rows.** The status, then the title, then `#number`. The status is the first match of: **Draft**, **Conflicts**, **Checks failing**, **Changes requested**, **Checks running**, **Review needed**, **Checks passed**, **Open** (no checks). Each status has its own icon shape.
 - **Order.** By status (Conflicts first, drafts last), then most recently updated.
-- **Details.** Hover for the author, branches, updated time and linked issues.
+- **Details.** Hover for the number, full title, author, branches, updated time and linked issues.
 - **Actions.** Click or press Enter to open on GitHub. Right-click a pull request for **Open** or **Copy Link**, or a repo for **Refresh PRs**, which reloads that repo only. The title bar has **Refresh**, which reloads all of them. There is no automatic polling.
 - **Limits.** The list holds the 50 most recently updated; a last row links to the rest on GitHub. While GitHub's rate limit is low, loaded rows stay and the view shows when it resumes.
 - **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.

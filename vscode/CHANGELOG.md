@@ -12,6 +12,8 @@ line in `README.md`.
 
 - **Refresh PRs.** Right-click a repo in the Pull Requests view to reload that
   repo only.
+- **Number and title on hover.** A pull request's hover text starts with its
+  number and full title, which a narrow sidebar cuts off in the row.
 
 ### Fixed
 
