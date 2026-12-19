@@ -25,6 +25,17 @@ export function startupFocus(enabled: boolean, remembered: unknown): string | nu
   return enabled && typeof remembered === "string" && remembered ? remembered : null;
 }
 
+/** Whether to draw no repos until the folder lookup answers: auto-focus is on,
+ *  this workspace has a folder, and no repo is remembered yet. The saved tree is
+ *  shared by every workspace, so drawing it now would list every repo (#686). */
+export function shouldHoldForFocus(
+  enabled: boolean,
+  remembered: unknown,
+  hasFolders: boolean,
+): boolean {
+  return enabled && hasFolders && startupFocus(enabled, remembered) === null;
+}
+
 /**
  * Resolve the GitHub slug to auto-focus from a list of workspace folder paths:
  * the first folder that maps to a configured repo *with* a github slug wins.

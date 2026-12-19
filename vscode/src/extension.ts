@@ -14,7 +14,7 @@ import { BackgroundRefreshGate } from "./refreshGate.ts";
 import { pausedNote } from "./rateLimit.ts";
 import type { Snapshot, SnapshotStore } from "./authCache.ts";
 import { buildDoctorStatus, diagnosticsToast, formatDiagnostics } from "./doctor.ts";
-import { pickAutoFocusSlug, startupFocus, FOCUSED_REPO_KEY } from "./autofocus.ts";
+import { pickAutoFocusSlug, shouldHoldForFocus, startupFocus, FOCUSED_REPO_KEY } from "./autofocus.ts";
 import { WorkPlanTreeProvider } from "./tree.ts";
 import { PlansProvider } from "./plansTree.ts";
 import { PrProvider } from "./prTree.ts";
@@ -110,7 +110,9 @@ export function activate(context: vscode.ExtensionContext): void {
   // issue data is paused; cleared once a later export no longer reports it.
   const syncRateLimitNote = (): void => {
     const until = provider.rateLimitPausedUntil;
-    treeView.message = until === null ? undefined : pausedNote(until);
+    treeView.message = provider.holdingForFocus
+      ? "Finding this folder's repo…" // #686
+      : until === null ? undefined : pausedNote(until);
   };
   context.subscriptions.push(provider.onDidChangeTreeData(syncRateLimitNote));
 
@@ -4549,7 +4551,14 @@ export function activate(context: vscode.ExtensionContext): void {
     context.workspaceState.get(FOCUSED_REPO_KEY),
   );
   if (startSlug) provider.setLens({ kind: "repo", repo: startSlug }, "auto");
-  autoFocusRepo().then(() => provider.refresh()).then(() => {
+  // A workspace seen for the first time has no remembered repo, so the shared
+  // saved tree would list every repo until the lookup answers (#686).
+  const autoFocusOn = vscode.workspace.getConfiguration("workPlan").get<boolean>("autoFocusRepo", false);
+  if (shouldHoldForFocus(autoFocusOn, context.workspaceState.get(FOCUSED_REPO_KEY), (vscode.workspace.workspaceFolders?.length ?? 0) > 0)) {
+    provider.holdForFocus(true);
+  }
+  const releaseFocusHold = (): void => provider.holdForFocus(false);
+  autoFocusRepo().then(releaseFocusHold, releaseFocusHold).then(() => provider.refresh()).then(() => {
     maybeShowAuthToast(provider.lastAuth);
   }, (err: unknown) => {
     if (err instanceof CliError) {
