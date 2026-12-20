@@ -4,6 +4,8 @@
 
 Key facts: published by Stylus Nexus Holdings LLC; source at github.com/stylusnexus/work-plan-toolkit; npm package `@stylusnexus/work-plan`; VS Code extension ID `stylusnexus.work-plan-viewer` (Marketplace and Open VSX); requires Python 3.9+, git, a signed-in GitHub CLI (`gh`) and mikefarah `yq` 4.x. The extension's Refresh Track action requires a CLI dated 2026.10.20 or later, and blocks the known unsafe same-day build `2026.10.20+6477802` to protect issue titles. GitHub stays the source of truth: the toolkit does not cache or mirror issue state and never stores GitHub tokens.
 
+Work Plan Viewer loads repositories after you open a project folder. The Pull Requests view shows open PRs by repo and can refresh one repo at a time.
+
 ## Docs
 
 - [Overview](https://stylusnexus.github.io/work-plan-toolkit/): what the work-plan toolkit is, who it is for, features, install, requirements and FAQ

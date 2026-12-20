@@ -11,12 +11,12 @@ your dark theme is great, crop tight to the relevant UI.
 | `critical-path.png` | The **Show critical path** view with an issue clicked: columns by steps from startable, the text flow with Copy, red ⛔ / amber ⏳ marks. Captured from example data (`your-org/myapp`), not a real repo. |
 | `write-confirm-modal.png` | The **public-repo confirm modal** — right-click `work-plan-viewer` → Edit Track Fields → change status, capture the "Write anyway / Keep private" dialog. |
 | `untracked-bucket.png` | A repo's **⊘ Untracked (N)** node expanded, showing open issues in no track (right-click → Slot into a track). |
+| `no-project.png` | The Tracks prompt in an empty RSCode window, cropped to the Work Plan pane. |
+| `pull-requests.png` | The Pull Requests view with check, review and draft statuses, captured with example data. |
 | `onboarding.png` | The **empty-state welcome** — "No work-plan repos yet" with the **Add a repo** / **Set notes location** buttons. (Point `cliPath` at a fresh config to reproduce, or you already have it.) |
 | `command-menu.png` | The view-title **`⋯` overflow menu** open — New Track / Add Repo / Set Notes Location / Run Hygiene. |
 
-After dropping them in:
-1. Bump `vscode/package.json` `version` to `0.1.1`.
-2. Re-run the **Publish VS Code Extension** workflow (or cut a Release) — the listing updates with the images.
+The Marketplace and Open VSX READMEs update on the next extension release.
 
 The README references these by absolute `raw.githubusercontent.com/.../main/...`
 URLs (the Marketplace doesn't resolve relative image paths), so they render on

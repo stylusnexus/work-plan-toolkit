@@ -315,6 +315,12 @@ The **Work Plan** extension is the visual face of the CLI — a sidebar tree (re
 
 ![Work Plan VS Code extension — sidebar and dependency graph](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/dependency-graph.png)
 
+**Project windows and repo focus.** Open a project folder to load Work Plan. An empty editor window waits without loading repositories. Enable `workPlan.autoFocusRepo` to show the configured repo that matches your open folder.
+
+**Pull Requests.** See open PRs by repo with their checks or review status. Right-click a repo and select **Refresh PRs** to reload just that repo.
+
+![Pull Requests view showing checks and review status for an example repo](vscode/media/screenshots/pull-requests.png)
+
 Install it from either registry:
 
 - **VS Code Marketplace:** Extensions view → search **"Work Plan"** (publisher `stylusnexus`), or `code --install-extension stylusnexus.work-plan-viewer`.

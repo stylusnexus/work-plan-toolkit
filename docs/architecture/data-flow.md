@@ -15,9 +15,28 @@ Flows that carry the most complexity:
 7. [Viewer: critical path and graph](#viewer-critical-path-and-graph)
 8. [Viewer: pull requests and the timed pull](#viewer-pull-requests-and-the-timed-pull)
 
+Start with [Viewer startup](#viewer-startup) to see when project loading begins.
+
 A note on delivery (plugin vs script) and the source-vs-runtime gap is at the [end](#delivery--install-time).
 
 ---
+
+## Viewer startup
+
+```mermaid
+flowchart TD
+    Start[Open Work Plan] --> Folder{Project folder open?}
+    Folder -->|No| Wait[Show open-folder prompt and empty views]
+    Wait -->|Open a folder| Folder
+    Folder -->|Yes| Init[Initialize project views and restore saved data]
+    Init --> Focus{Repo auto-focus enabled?}
+    Focus -->|No| Full[Load configured repositories]
+    Focus -->|Yes| Resolve[Resolve the folder to a configured repo]
+    Resolve -->|Match| Scoped[Load the focused repository]
+    Resolve -->|No match| Full
+```
+
+With no folder, the viewer leaves the saved export unopened and makes no Work Plan CLI calls. With a folder and auto-focus enabled, the Tracks view uses a remembered focus immediately. On the first visit, it holds Tracks until the folder lookup resolves.
 
 ## Refresh and export with GitHub budget protection
 
@@ -29,7 +48,7 @@ The viewer never talks to GitHub. It runs `work-plan export --json` and shows th
 
 1. **Viewer gate.** Timer, folder-watcher and window-focus refreshes ask `BackgroundRefreshGate` first. It skips when the window or view is hidden (and catches up once on return), waits until 10 s after the last export, drops a watcher event that is the echo of the extension's own write (within 3 s), and skips while GitHub is rate-limited. Manual and post-write refreshes go straight through. Overlapping refreshes are coalesced by `SingleFlight`.
 
-   **Repo focus.** While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export. At startup, the focus stored for the workspace is applied to the saved tree before `which-repo` answers.
+   **Repo focus.** See [viewer startup](#viewer-startup) for the folder and focus checks. While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export. At startup, the focus stored for the workspace is applied to the saved tree before `which-repo` answers.
 2. **Budget check.** The CLI reads `gh api rate_limit` once. That REST call is free. If the budget cannot be read, the export carries on as before.
 3. **Low budget (under 250 left).** The CLI skips visibility, issue and open-issue reads, and returns tracks with no issue data plus `github_rate_limit` (`skipped: true`, with `remaining`, `limit`, `reset_epoch`, `reset_iso`).
 4. **Otherwise.** Per repo, issues come from GraphQL in chunks of 100 (`fetch_repo_issues_graphql`). Visibility and open-issue reads run in the same bounded pool. A shared semaphore keeps at most 4 `gh` processes in flight across all of it, each with a 30 s timeout.

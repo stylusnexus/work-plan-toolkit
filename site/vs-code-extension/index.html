@@ -176,6 +176,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <h2 id="see">What Work Plan Viewer shows</h2>
 <p>Work Plan Viewer adds a Work Plan container with three views, Tracks, Pull Requests and Plans, to the VS Code activity bar.</p>
 <ul>
+<li><strong>Project windows.</strong> Open a project folder to load repositories. An editor window without an open folder waits without loading repositories.</li>
 <li><strong>Tracks tree.</strong> Repos and their tracks with a status dot, open and closed counts, blocked and next-up hints, a public-repo badge, and a visibility and tier badge that flags a plan committed to a public repo's shared tier.</li>
 <li><strong>Dependency graph and detail panel.</strong> A Mermaid graph of next-up, depends-on, owns and blocks edges, including GitHub-native blocked-by links, with zoom, pan, fit-to-width, a lock that stops the graph moving, and export as SVG or PNG. An Issue state setting shows open issues, closed issues or both (open only to start). The detail panel lists issues by milestone, in a table you can sort and filter from its headings, with a progress bar, blockers, depends-on chips and next-up order.</li>
 <li><strong>Critical-path view.</strong> A third graph view that lays open issues out left to right by how many steps each is from startable, from GitHub blocked-by links and track <code>depends_on</code>. Issues two or more steps out are marked blocked and issues one step out waiting. Click an issue to fade everything outside its chain and read the chain as text, then copy it as numbered paths, a markdown task list or a work order.</li>
@@ -185,6 +186,14 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <li><strong>Pull Requests view.</strong> Open pull requests by repo, each with one status word such as Conflicts, Checks failing or Review needed. Read-only; click to open on GitHub, or right-click a repo to refresh its list.</li>
 <li><strong>Plans view.</strong> Plan and spec documents with their <code>plan-status</code> verdicts, so stalled and unverified plans stand out across repos.</li>
 </ul>
+<figure>
+<img src="../assets/no-project.png" width="510" height="214" loading="lazy" alt="The Work Plan Tracks pane asking you to open a project folder.">
+<figcaption>Work Plan in an empty editor window.</figcaption>
+</figure>
+<figure>
+<img src="../assets/pull-requests.png" width="1190" height="385" loading="lazy" alt="The Pull Requests pane showing check, review and draft statuses for an example repository.">
+<figcaption>Pull Requests shows the status before each title.</figcaption>
+</figure>
 <figure>
 <img src="../assets/dependency-graph.png" width="1400" height="494" alt="Dependency graph for the track platform-health showing next-up issues #487 and #1556, a depends-on edge to the idea-mode track and blocking issue #4821, above the detail panel's issue table grouped by milestone.">
 <figcaption>The dependency graph and track detail panel.</figcaption>
