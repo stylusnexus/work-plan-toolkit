@@ -43,6 +43,39 @@ import { resolveContainedFile } from "./pathSafety.ts";
 const TOOLKIT_URL = "https://github.com/stylusnexus/work-plan-toolkit";
 
 export function activate(context: vscode.ExtensionContext): void {
+  if (vscode.workspace.workspaceFolders?.length) {
+    activateWorkspace(context);
+    return;
+  }
+
+  // A folderless window has no project. Keep the views usable without opening
+  // the shared snapshot or starting any Work Plan CLI operations.
+  const emptyProvider: vscode.TreeDataProvider<never> = {
+    getChildren: () => [],
+    getTreeItem: (item) => item,
+  };
+  const tracks = vscode.window.createTreeView("workPlan.tree", {
+    treeDataProvider: emptyProvider,
+  });
+  tracks.message = "Open a project folder to load Work Plan repositories.";
+  const placeholders = [
+    tracks,
+    vscode.window.registerTreeDataProvider("workPlan.prs", emptyProvider),
+    vscode.window.registerTreeDataProvider("workPlan.plans", emptyProvider),
+  ];
+
+  // VS Code normally restarts the host when the first folder changes. Also
+  // handle editors that deliver the folder change to the existing host.
+  const folderChange = vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    if (!vscode.workspace.workspaceFolders?.length) return;
+    folderChange.dispose();
+    for (const placeholder of placeholders) placeholder.dispose();
+    activateWorkspace(context);
+  });
+  context.subscriptions.push(folderChange, ...placeholders);
+}
+
+function activateWorkspace(context: vscode.ExtensionContext): void {
   // -------------------------------------------------------------------------
   // Build the production runner from the configured CLI path.
   // -------------------------------------------------------------------------
