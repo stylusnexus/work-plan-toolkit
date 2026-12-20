@@ -6,6 +6,25 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.20+1c9d156 — 2026-12-20 (#688)
+
+fix(vscode): wait for a project before loading
+
+## Work Plan Viewer 0.27.1
+
+- Empty editor windows show an open-folder prompt and make no Work Plan
+  CLI calls until a project folder opens.
+- Tracks waits for the initial repo-focus lookup before showing repo
+  rows in a new workspace. Setup prompts wait for the config result.
+- The feature docs include Full Map, Critical Path and Pull Requests
+  screenshots, all three issue-trace copy formats, and CLI setup guidance.
+  Architecture diagrams show the viewer-to-CLI handoff.
+
+The npm package refresh includes the updated root README. The CLI code
+is unchanged since the current npm release.
+
+Refs #686
+
 ## 2026.12.16+68bbfe8 — 2026-12-16 (#685)
 
 feat(vscode): refresh one repo's PRs, focus fixes
