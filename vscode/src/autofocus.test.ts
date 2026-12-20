@@ -2,7 +2,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import type { CliResult, CliRunner, CliRunOpts } from "./cli.ts";
 import { whichRepo } from "./cli.ts";
-import { lensShouldApply, pickAutoFocusSlug, startupFocus } from "./autofocus.ts";
+import { lensShouldApply, pickAutoFocusSlug, shouldHoldForFocus, startupFocus } from "./autofocus.ts";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -142,5 +142,21 @@ describe("startupFocus (#681)", () => {
     assert.equal(startupFocus(true, "org/repo"), "org/repo");
     assert.equal(startupFocus(false, "org/repo"), null);
     assert.equal(startupFocus(true, undefined), null);
+  });
+});
+
+describe("shouldHoldForFocus (#686)", () => {
+  test("holds on the first start: setting on, a folder open, nothing remembered", () => {
+    assert.equal(shouldHoldForFocus(true, undefined, true), true);
+    assert.equal(shouldHoldForFocus(true, "", true), true);
+  });
+  test("does not hold when a repo is remembered", () => {
+    assert.equal(shouldHoldForFocus(true, "org/repo", true), false);
+  });
+  test("does not hold when auto-focus is off", () => {
+    assert.equal(shouldHoldForFocus(false, undefined, true), false);
+  });
+  test("does not hold with no folder open, since no lookup will answer", () => {
+    assert.equal(shouldHoldForFocus(true, undefined, false), false);
   });
 });

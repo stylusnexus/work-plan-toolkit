@@ -117,7 +117,7 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 
 *The Pull Requests view and the timed pull have their own diagram in [data-flow.md](data-flow.md#viewer-pull-requests-and-the-timed-pull).*
 
-*Text version:* `extension.ts` activates the extension and wires everything. The tracks tree, Pull Requests tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
+*Text version:* `extension.ts` shows an open-folder prompt in an empty window and initializes the project views when a folder is open. See the [viewer startup flow](data-flow.md#viewer-startup). The tracks tree, Pull Requests tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
 
 | Area | Files | What they do |
 |---|---|---|

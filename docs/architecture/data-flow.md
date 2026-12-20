@@ -15,9 +15,19 @@ Flows that carry the most complexity:
 7. [Viewer: critical path and graph](#viewer-critical-path-and-graph)
 8. [Viewer: pull requests and the timed pull](#viewer-pull-requests-and-the-timed-pull)
 
+Start with [Viewer startup](#viewer-startup) to see when project loading begins.
+
 A note on delivery (plugin vs script) and the source-vs-runtime gap is at the [end](#delivery--install-time).
 
 ---
+
+## Viewer startup
+
+![Viewer startup and CLI handoff: an empty window waits, while an open folder lets the viewer request JSON from the installed CLI.](diagrams/viewer-cli-startup.svg)
+
+The extension requires the installed `work-plan` CLI. The Claude Code and Codex skills are optional. The CLI reads track Markdown, local Git state and GitHub issues through `gh`. The viewer uses the returned JSON to populate Tracks and graph views. Plans and Pull Requests use dedicated CLI reads, and write actions invoke their corresponding CLI subcommands.
+
+With no folder, the viewer leaves the saved export unopened and makes no Work Plan CLI calls. With a folder and auto-focus enabled, the Tracks view uses a remembered focus immediately. On the first visit, it holds Tracks until the folder lookup resolves.
 
 ## Refresh and export with GitHub budget protection
 
@@ -29,7 +39,7 @@ The viewer never talks to GitHub. It runs `work-plan export --json` and shows th
 
 1. **Viewer gate.** Timer, folder-watcher and window-focus refreshes ask `BackgroundRefreshGate` first. It skips when the window or view is hidden (and catches up once on return), waits until 10 s after the last export, drops a watcher event that is the echo of the extension's own write (within 3 s), and skips while GitHub is rate-limited. Manual and post-write refreshes go straight through. Overlapping refreshes are coalesced by `SingleFlight`.
 
-   **Repo focus.** While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export. At startup, the focus stored for the workspace is applied to the saved tree before `which-repo` answers.
+   **Repo focus.** See [viewer startup](#viewer-startup) for the folder and focus checks. While one repo is focused, the viewer runs `export --json --repo=<owner/name>`, so the steps below cover that repo only. `mergeScopedExport` keeps the other repos' last loaded data. Leaving the focus runs a full export. At startup, the focus stored for the workspace is applied to the saved tree before `which-repo` answers.
 2. **Budget check.** The CLI reads `gh api rate_limit` once. That REST call is free. If the budget cannot be read, the export carries on as before.
 3. **Low budget (under 250 left).** The CLI skips visibility, issue and open-issue reads, and returns tracks with no issue data plus `github_rate_limit` (`skipped: true`, with `remaining`, `limit`, `reset_epoch`, `reset_iso`).
 4. **Otherwise.** Per repo, issues come from GraphQL in chunks of 100 (`fetch_repo_issues_graphql`). Visibility and open-issue reads run in the same bounded pool. A shared semaphore keeps at most 4 `gh` processes in flight across all of it, each with a 30 s timeout.
@@ -232,6 +242,10 @@ Identical structure for `suggest-priorities`, except the JSON contains `{issue_n
 ## Viewer: critical path and graph
 
 Both are derived in the viewer from the export; the CLI adds no extra data for them.
+
+![Critical Path copy flow: CLI export becomes a viewer trace, then Copy formats it as Path, Task list or Work order.](diagrams/viewer-critical-path-copy.svg)
+
+The viewer handles **Format → Copy** locally. See the [copy examples](../../vscode/README.md#full-map-and-critical-path) for the exact text each format returns.
 
 - **Inputs:** each issue's `blocked_by` links (from GitHub issue dependencies, fetched with the issue) and each track's `depends_on` list.
 - **Rank:** the number of steps in the longest chain of open hard blockers behind an issue. Rank 0 is startable; one step behind is "waiting"; two or more steps, or a loop, is "blocked". An issue already in progress is counted on its own, so startable + in progress + waiting + blocked equals open.

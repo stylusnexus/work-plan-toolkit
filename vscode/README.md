@@ -1,6 +1,8 @@
 # Work Plan — VS Code Extension
 
-The human face of the [`work-plan`](https://github.com/stylusnexus/work-plan-toolkit) CLI. One engine, two faces: the extension is a UI — every read goes through `work-plan export --json` and every write shells to a `work-plan` subcommand, so there's no planning logic duplicated in TypeScript and no drift from the CLI's rules.
+Work Plan Viewer displays the tracks, issues and PRs returned by the [`work-plan` CLI](https://github.com/stylusnexus/work-plan-toolkit). **Install the CLI separately.** The Claude Code and Codex skills are optional.
+
+The viewer calls CLI commands such as `export --json` and `list-prs --json` to read data. It renders the results and sends write actions back to the CLI. See the [viewer and CLI data flow](https://github.com/stylusnexus/work-plan-toolkit/blob/main/docs/architecture/data-flow.md#viewer-startup).
 
 ## What it does
 
@@ -12,11 +14,16 @@ The human face of the [`work-plan`](https://github.com/stylusnexus/work-plan-too
 - **Choose which issue states you see (#598).** The **Issue state** checkboxes beside the graph buttons apply to Focus on track, Full map, Critical path and the issue tables. Only **Open** is checked to start, and your choice is kept while the panel is open. Critical path charts open work, so it asks you to check Open if you uncheck it.
 - **Sort and filter the issue table from its headings (#598).** Every column sorts. **Title** filters by the text it contains, **State** changes the Issue state setting, and **Assignee** is a checklist that includes Unassigned. Sorting stays inside each milestone group. A line above the table shows what is filtered, with **Clear filters**. The 50-row limit applies to matching rows, with **Show all** for the rest. The Referenced issues table follows the Issue state setting only.
 - A **Plan link** on the detail panel (#285): when a track declares its plan/spec doc (`plan:` in frontmatter), the panel shows that doc's execution badge — verdict glyph + files/phases, with ✋ confirmed / ⚠ lie-gap / stalled markers — as a one-click button that opens the plan. The badge is computed by the same evaluator as the Plans view, so the two never disagree; only the *declared* link is shown (no fuzzy name-matching). Links that are missing, symlinked, or resolve outside the configured repository stay inactive and read as a quiet "not found" note.
+- **Project windows.** Open a project folder or a workspace containing a folder to load Work Plan repositories. In an empty editor window, the viewer waits for a project before loading Tracks, Pull Requests, or Plans.
+  ![Empty Work Plan view prompting you to open a project folder](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/no-project.png)
+
 - **Lenses** (filter by milestone / status — active, shipped, parked — / blocked / stale) and **sort** (default / blocked / most-open / name / least recently touched). Each milestone band in the detail panel has a **filter** button that applies that milestone's lens to the whole view (the band header itself collapses); the resulting filter is clearable straight from its confirmation toast. **Repo auto-focus (#357, opt-in):** turn on `workPlan.autoFocusRepo` (off by default) and the repo lens is selected automatically when the open workspace folder *is* a configured repo, so you start scoped to the project you're in — a manual lens choice always wins. The **Select View** picker has a single repo-scope toggle at the top — **Focus current repo** ↔ **Display all repos** — that flips scoping and updates `workPlan.autoFocusRepo` to match.
 - An **"Untracked" bucket** under each repo: open GitHub issues that no track references — click to open on GitHub, or right-click to slot one into a track. For a **registered repo with no tracks** (whose issues `export` doesn't pull automatically), a **Fetch open issues** affordance under the repo pulls them on demand (#303) and renders them as that repo's Untracked bucket — also available as a right-click on the repo to refresh.
 - **Auto-slot suggestions (#241, opt-in).** Right-click the **Untracked** bucket (or a repo) → **Suggest Tracks for Untracked Issues (with AI)…** scans the repo and opens Claude Code with the prompt ready (or copies it to the clipboard for other agents; the Work Plan output channel shows it and the answers path); once your agent writes the suggestions JSON to that path, and a **Suggested** sub-bucket (high-confidence, clear-margin) and a **Needs review** sub-bucket (lower-confidence / close calls) appear under Untracked. A **Suggested** issue is a one-click **Accept** (pick/confirm the track, then it's slotted with a compare-and-swap staleness guard so a track that changed since the scan re-offers instead of clobbering); a **Needs review** issue just opens the issue. **Accept All** and **Dismiss** / **Dismiss All** round it out. Each item leads with the rationale + target track; the confidence percentage lives in the tooltip. No Claude session? **Suggest Tracks for Untracked Issues (offline, no AI)…** (#373) scores matches locally (milestone / label / keyword overlap) and fills the buckets immediately — flagged "heuristic" and lower-trust, but it works standalone. Running a scan is the opt-in; tune the one-click cutoff with `workPlan.autoSlotConfidenceThreshold` (default 0.7).
 - A **read-only tier-duplicate advisory** (#361): if a track is left in *both* a repo's shared `.work-plan/` and the private notes tier (a stray copy after promotion), a ⚠ row appears under the repo — `N tracks duplicated across tiers` — naming the `dedupe-tiers` command to resolve it (with a safe-vs-needs-review breakdown in the tooltip). It surfaces a condition that otherwise only warns to stderr; the actual cleanup stays in the CLI, so the viewer never deletes anything.
-- A **Pull Requests** view between Tracks and Plans: each repo's open pull requests with one status word per row, read-only ([details](#pull-requests-view)).
+- A **Pull Requests** view between Tracks and Plans: each repo's open pull requests with one status word per row, read-only ([details](#pull-requests-view)). Right-click a repo and choose **Refresh PRs** to reload just that repo.
+
+  ![Example Pull Requests view showing checks, review status, and drafts](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pull-requests.png)
 - A **timed pull of the shared plan** (off by default, `workPlan.sharedPlanSyncInterval`): fetches teammates' plan changes and fast-forwards the plan branch only.
 
 **Act** — every action runs the CLI under the hood:
@@ -32,7 +39,7 @@ The human face of the [`work-plan`](https://github.com/stylusnexus/work-plan-too
 
 - **Not signed in to GitHub?** Because all issue data comes through the GitHub CLI (`gh`), the view **fast-fails** instead of showing a misleadingly empty tree: a **"Not signed in to GitHub"** banner replaces the tracks, with a **Sign in to GitHub** button that opens `gh auth login` in a terminal and a **Retry** once you're done. A distinct **"GitHub CLI not found"** banner covers the case where `gh` isn't installed (with an install link). A third **"Couldn't verify GitHub sign-in"** banner covers the case where the sign-in check ran but didn't reach a verdict — most often a transient network failure, sometimes a missing CLI dependency (`gh` / `git` / `yq`) — so neither masquerades as "not signed in" and sends you into a futile sign-in loop. Signed-in users never see any of this.
 - **A network blip won't log you out of the viewer.** `gh auth status` validates your token over the network, so a waking laptop or a reconnecting VPN makes it fail — and `gh` misreports that as `The token in keyring is invalid.` The viewer treats an unverifiable check as *unverified*, not *signed out*: your tracks stay on screen with a subtle stale indicator, and the last-good tree is **persisted across window reloads**, so coming back to a sleeping laptop no longer greets you with a sign-in banner you don't need. A genuine `gh auth logout` still shows the real one.
-- When you have no repos yet, the tree shows a welcome with **Add a repo** and **Set notes location** buttons.
+- With a project folder open and no Work Plan repos configured, the tree shows a welcome with **Add a repo** and **Set notes location** buttons.
 - **Add Repo** runs `init-repo`; **Set Notes Location** runs `set-notes-root` so your private track notes live wherever you choose (not just the hidden default). Config itself is auto-seeded by the CLI on first run.
 
 A loading bar shows while the CLI fetch runs, and concurrent refreshes are coalesced (single-flight) so a burst of triggers can't spawn overlapping fetches.
@@ -48,37 +55,44 @@ A loading bar shows while the CLI fetch runs, and concurrent refreshes are coale
 ![Critical-path view with a traced issue](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path.png)
 *The critical-path view (example data): columns by steps from startable, red ⛔ blocked and amber ⏳ waiting issues, and a clicked issue's chain faded in and printed as text with a Copy button. Owner, Status and Milestone filters sit beside Track, and a progress summary by track and milestone sits above the graph.*
 
-**Copy formats.** With an issue clicked, the **Format** dropdown and **Copy** button above the flow put the chain on the clipboard. Closed issues and status marks are left out, and the extension remembers your format. Shown for #120 in the example above:
+### Full Map and Critical Path
 
-*Path* — numbers only, one line per path in work order, plus an `Order:` line (with more than 30 paths it falls back to the work order list):
+![Full Map of an example project with three tracks, linked issues, and the issue detail table](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/full-map.png)
 
+**Show full map** displays the tracks, issues and dependencies across the selected repo. Use **SVG** or **PNG** in the graph toolbar to save the current view as an image.
+
+![Critical Path with issue #120 selected, its dependencies traced, and Format and Copy controls visible](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path-copy.png)
+
+In **Show critical path**, select an issue, choose a **Format**, then click **Copy**. The viewer puts the traced issue chain on your clipboard and remembers your format.
+
+![Format menu with Path, Task list (markdown), and Work order](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path-formats.png)
+
+For example, when both #110 and #115 must finish before #120, and #120 blocks #130, the three formats return:
+
+**Path** gives one line per branch. When there are multiple paths, the comma-delimited `Order:` line lists each issue once in dependency order.
+
+```text
+#110 → #120 → #130
+#115 → #120 → #130
+Order: #110, #115, #120, #130
 ```
-#101 → #110 → #120 → #130
-#102 → #110 → #120 → #130
-#103 → #120 → #130
-Order: #101, #102, #103, #110, #120, #130
+
+**Task list (markdown)** gives a checklist you can paste into an issue or PR.
+
+```markdown
+- [ ] #110 Expose project counts
+- [ ] #115 Add project status fields
+- [ ] #120 Build the project summary (this)
+- [ ] #130 Add filters to the dashboard
 ```
 
-*Task list (markdown)* — for a GitHub issue or PR body; marks the clicked issue and work in progress:
+**Work order** gives a numbered list with issue titles.
 
-```
-- [ ] #101 fix(landing): pricing copy matches waitlist mode
-- [ ] #102 fix(landing): name the product on the first screen (in progress)
-- [ ] #103 feat(growth): capture signup source
-- [ ] #110 chore(launch): open signup to the public
-- [ ] #120 chore(marketing): send the launch-day email (this)
-- [ ] #130 feat(feedback): collect first-week feedback
-```
-
-*Work order* — a numbered list with titles, for Slack, notes or an AI prompt:
-
-```
-1. #101 fix(landing): pricing copy matches waitlist mode
-2. #102 fix(landing): name the product on the first screen (in progress)
-3. #103 feat(growth): capture signup source
-4. #110 chore(launch): open signup to the public
-5. #120 chore(marketing): send the launch-day email (this)
-6. #130 feat(feedback): collect first-week feedback
+```text
+1. #110 Expose project counts
+2. #115 Add project status fields
+3. #120 Build the project summary (this)
+4. #130 Add filters to the dashboard
 ```
 
 ![Public-repo confirm modal](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/write-confirm-modal.png)
@@ -99,6 +113,7 @@ Order: #101, #102, #103, #110, #120, #130
    - VS Code: `code --install-extension stylusnexus.work-plan-viewer`
    - VS Codium / Cursor / Windsurf (Open VSX): `ovsx get stylusnexus.work-plan-viewer`
 2. **The CLI** (the extension drives it) — `npm install -g @stylusnexus/work-plan`, or any method in the [toolkit README](https://github.com/stylusnexus/work-plan-toolkit#install).
+   If the CLI is missing, Tracks shows the npm command, **Install instructions**, and **Retry**. Install the CLI, then select **Retry**.
 3. If `work-plan` isn't on your editor's `PATH` (common when VS Code is opened from the Dock/Finder, not a terminal), set **`workPlan.cliPath`** to an absolute launcher path and reload the window.
 
 > **WSL / Remote-SSH / dev containers:** install the CLI **inside the remote**, not on your local machine. If the window shows **`WSL: <distro>`** (or a remote) at the bottom-left, the extension runs there and looks for `work-plan` / `gh` / `python3` / `yq` on the **remote** `PATH` — a Windows-native install is invisible to it. Run `npm install -g @stylusnexus/work-plan` in the WSL/remote terminal and reload the window. (`gh auth login` is also per-environment — sign in inside WSL so the WSL `gh` the extension reads is authenticated.)
@@ -282,8 +297,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.27.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.27.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.27.1** — **Work Plan waits for a project folder.** Empty windows show an open-folder prompt. With automatic repo focus on, Tracks waits for the first lookup before showing repository rows. The feature guide includes new screenshots and Critical Path copy examples.
 - **v0.27.0** — **Repo focus applies at once, and one repo can be refreshed.** Right-click a repo under Pull Requests and choose **Refresh PRs**. With a repo focus on, both views show only that repo straight away, except on the first start in a workspace. Dependency security updates, including DOMPurify in the graph.
 - **v0.26.1** — **Faster repo focus.** While one repo is focused, the viewer loads that repo only. Update the CLI to get the speed-up.
 - **v0.26.0** — **Open pull requests, and a plan that stays current.** A new read-only **Pull Requests** view sits between Tracks and Plans (it needs a CLI with `list-prs`). The new `workPlan.sharedPlanSyncInterval` setting (off by default) pulls the shared plan on a timer. Mermaid is updated to 12.4.1.

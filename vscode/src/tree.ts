@@ -121,6 +121,9 @@ export class WorkPlanTreeProvider
   private _scopedTo: string | undefined;
   // Scope of the load running now, so a focus change during it is seen (#673).
   private _loadingScope: string | undefined;
+  // True while the first folder lookup runs, so the shared saved tree is not
+  // drawn with every repo (#686).
+  private _holdForFocus = false;
   // The repos loaded so far, undefined once everything has loaded. The others
   // must not show as empty (#673).
   private _loadedRepos: Set<string> | undefined;
@@ -170,6 +173,7 @@ export class WorkPlanTreeProvider
       void vscode.commands.executeCommand(
         "setContext", "workPlanHasTracks", this.cache.tracks.length > 0,
       );
+      void vscode.commands.executeCommand("setContext", "workPlanConfigLoaded", true);
     }
   }
 
@@ -518,6 +522,7 @@ export class WorkPlanTreeProvider
           "workPlanHasTracks",
           this.cache.tracks.length > 0,
         );
+        void vscode.commands.executeCommand("setContext", "workPlanConfigLoaded", true);
       },
     );
   }
@@ -544,8 +549,20 @@ export class WorkPlanTreeProvider
     void vscode.commands.executeCommand("setContext", "workPlanGitHubAuthed", value);
   }
 
+  get holdingForFocus(): boolean {
+    return this._holdForFocus;
+  }
+
+  /** Draws no repos while the first folder lookup runs (#686). Releasing redraws. */
+  holdForFocus(on: boolean): void {
+    if (this._holdForFocus === on) return;
+    this._holdForFocus = on;
+    this._onDidChangeTreeData.fire();
+  }
+
   getChildren(element?: TreeNode): TreeNode[] {
     if (!element) {
+      if (this._holdForFocus) return [];
       // Root: return the cached repo nodes (empty [] before first refresh).
       return this.roots;
     }
