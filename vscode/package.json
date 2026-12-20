@@ -971,12 +971,12 @@
       },
       {
         "view": "workPlan.tree",
-        "when": "workPlanGitHubAuthed != false && workPlanGitHubAuthed != no-gh && workPlanGitHubAuthed != no-cli && workPlanGitHubAuthed != probe-error && workPlanLoadError != true && workPlanConfigured == false",
+        "when": "workPlanGitHubAuthed != false && workPlanGitHubAuthed != no-gh && workPlanGitHubAuthed != no-cli && workPlanGitHubAuthed != probe-error && workPlanLoadError != true && workPlanConfigLoaded == true && workPlanConfigured == false",
         "contents": "No work-plan repos yet.\n\n[Add a repo](command:workPlan.addRepo)\n\nNew here? Choose where your private track notes live first.\n[Set notes location](command:workPlan.setNotesLocation)"
       },
       {
         "view": "workPlan.tree",
-        "when": "workPlanGitHubAuthed != false && workPlanGitHubAuthed != no-gh && workPlanGitHubAuthed != no-cli && workPlanGitHubAuthed != probe-error && workPlanLoadError != true && workPlanConfigured == true && workPlanHasTracks == false",
+        "when": "workPlanGitHubAuthed != false && workPlanGitHubAuthed != no-gh && workPlanGitHubAuthed != no-cli && workPlanGitHubAuthed != probe-error && workPlanLoadError != true && workPlanConfigLoaded == true && workPlanConfigured == true && workPlanHasTracks == false",
         "contents": "No tracks yet.\n\n[Refresh](command:workPlan.refresh)\n\nAdd issues to a track from the terminal with `work-plan slot`, or create a new track with `work-plan init-repo`."
       },
       {

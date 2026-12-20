@@ -173,6 +173,7 @@ export class WorkPlanTreeProvider
       void vscode.commands.executeCommand(
         "setContext", "workPlanHasTracks", this.cache.tracks.length > 0,
       );
+      void vscode.commands.executeCommand("setContext", "workPlanConfigLoaded", true);
     }
   }
 
@@ -521,6 +522,7 @@ export class WorkPlanTreeProvider
           "workPlanHasTracks",
           this.cache.tracks.length > 0,
         );
+        void vscode.commands.executeCommand("setContext", "workPlanConfigLoaded", true);
       },
     );
   }
