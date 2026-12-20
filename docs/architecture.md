@@ -201,7 +201,7 @@ Extension host (TypeScript, vscode/src)
 
 ### Data flow
 
-The [viewer startup flow](architecture/data-flow.md#viewer-startup) shows why an empty editor window displays the open-folder prompt without loading repositories.
+The [viewer startup flow](architecture/data-flow.md#viewer-startup) shows where the viewer calls the installed CLI and what happens in an empty editor window. The [Critical Path copy flow](architecture/data-flow.md#viewer-critical-path-and-graph) shows which work happens inside the viewer after the CLI responds.
 
 1. **Refresh**: `cli.ts` runs `work-plan export --json` and parses the schema-1 JSON. Background refreshes (timer, folder watcher, window focus) first pass `BackgroundRefreshGate`: 10 s minimum gap, own-write echoes dropped, nothing while hidden, nothing while GitHub is rate-limited. Overlaps are coalesced by `SingleFlight`. Under repo focus it adds `--repo=<owner/name>` and merges the result into the last export. At startup the viewer applies the focus stored for the workspace to the saved tree, then checks it with `which-repo`.
 2. **Rate limit**: the export carries `github_rate_limit`. When it says the budget is low, issue data is paused until the reset time and the tree keeps the last good issues.

@@ -23,18 +23,9 @@ A note on delivery (plugin vs script) and the source-vs-runtime gap is at the [e
 
 ## Viewer startup
 
-```mermaid
-flowchart TD
-    Start[Open Work Plan] --> Folder{Project folder open?}
-    Folder -->|No| Wait[Show open-folder prompt and empty views]
-    Wait -->|Open a folder| Folder
-    Folder -->|Yes| Init[Initialize project views and restore saved data]
-    Init --> Focus{Repo auto-focus enabled?}
-    Focus -->|No| Full[Load configured repositories]
-    Focus -->|Yes| Resolve[Resolve the folder to a configured repo]
-    Resolve -->|Match| Scoped[Load the focused repository]
-    Resolve -->|No match| Full
-```
+![Viewer startup and CLI handoff: an empty window waits, while an open folder lets the viewer request JSON from the installed CLI.](diagrams/viewer-cli-startup.svg)
+
+The extension requires the installed `work-plan` CLI. The Claude Code and Codex skills are optional. The CLI reads track Markdown, local Git state and GitHub issues through `gh`. The viewer uses the returned JSON to populate Tracks and graph views. Plans and Pull Requests use dedicated CLI reads, and write actions invoke their corresponding CLI subcommands.
 
 With no folder, the viewer leaves the saved export unopened and makes no Work Plan CLI calls. With a folder and auto-focus enabled, the Tracks view uses a remembered focus immediately. On the first visit, it holds Tracks until the folder lookup resolves.
 
@@ -251,6 +242,10 @@ Identical structure for `suggest-priorities`, except the JSON contains `{issue_n
 ## Viewer: critical path and graph
 
 Both are derived in the viewer from the export; the CLI adds no extra data for them.
+
+![Critical Path copy flow: CLI export becomes a viewer trace, then Copy formats it as Path, Task list or Work order.](diagrams/viewer-critical-path-copy.svg)
+
+The viewer handles **Format → Copy** locally. See the [copy examples](../../vscode/README.md#full-map-and-critical-path) for the exact text each format returns.
 
 - **Inputs:** each issue's `blocked_by` links (from GitHub issue dependencies, fetched with the issue) and each track's `depends_on` list.
 - **Rank:** the number of steps in the longest chain of open hard blockers behind an issue. Rank 0 is startable; one step behind is "waiting"; two or more steps, or a loop, is "blocked". An issue already in progress is counted on its own, so startable + in progress + waiting + blocked equals open.

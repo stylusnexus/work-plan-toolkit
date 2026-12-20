@@ -169,7 +169,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 ## Work Plan Viewer settings
 
-Open a project folder to load repositories in Work Plan Viewer. Empty editor windows wait until a folder is open. The Pull Requests view lists open PRs by repo, and its Refresh PRs action reloads one repo.
+Open a project folder to load repositories in Work Plan Viewer. Empty editor windows wait until a folder is open. The viewer requires a separate work-plan CLI install. The Claude Code and Codex skills are optional. The Pull Requests view lists open PRs by repo, and its Refresh PRs action reloads one repo.
 
 - `workPlan.cliPath` (default `"work-plan"`): path to the CLI launcher.
 - `workPlan.trackStaleDays` (default 14): days without activity before a track counts as stale.

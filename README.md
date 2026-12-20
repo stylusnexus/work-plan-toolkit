@@ -42,7 +42,7 @@ The system derives state *live* from GitHub (`gh`), `git`, and your track files 
 ```
 npm install -g @stylusnexus/work-plan
 ```
-**VS Code extension** (the visual viewer): search **"Work Plan"** (publisher `stylusnexus`) in the Extensions view, or `code --install-extension stylusnexus.work-plan-viewer`. It drives the CLI above — see [VS Code extension](#vs-code-extension).
+**VS Code extension** (the visual viewer): search **"Work Plan"** (publisher `stylusnexus`) in the Extensions view, or `code --install-extension stylusnexus.work-plan-viewer`. Install the `work-plan` CLI too. The Claude Code and Codex skills are optional. See [VS Code extension](#vs-code-extension).
 **Cursor / Copilot / direct:** clone + `./install.sh` (see [Install](#install)).
 
 Full multi-agent guide: the [**agent-plugins** marketplace README](https://github.com/stylusnexus/agent-plugins). See [Install](#install) below for details, the npm path, and updating.
@@ -315,7 +315,46 @@ The **Work Plan** extension is the visual face of the CLI — a sidebar tree (re
 
 ![Work Plan Viewer Full Map with example tracks, issues and dependencies](vscode/media/screenshots/full-map.png)
 
-**Critical Path copy.** Select an issue, choose **Format → Path**, then click **Copy**. For a chain with multiple paths, the clipboard includes a line such as `Order: #110, #115, #120, #130`. The [viewer feature guide](vscode/README.md#full-map-and-critical-path) shows the full Path, Task list and Work order output.
+**Critical Path copy.** Select an issue, choose a **Format**, and click **Copy**. With multiple branches, **Path** includes a comma-delimited `Order:` line. `(this)` marks the selected issue in the other two formats.
+
+| Format | Example output |
+| --- | --- |
+| **Path** | `Order: #110, #115, #120, #130` |
+| **Task list (Markdown)** | `- [ ] #120 Build the project summary (this)` |
+| **Work order** | `3. #120 Build the project summary (this)` |
+
+<details>
+<summary>See all three clipboard outputs</summary>
+
+**Path**
+
+```text
+#110 → #120 → #130
+#115 → #120 → #130
+Order: #110, #115, #120, #130
+```
+
+**Task list (Markdown)**
+
+```markdown
+- [ ] #110 Expose project counts
+- [ ] #115 Add project status fields
+- [ ] #120 Build the project summary (this)
+- [ ] #130 Add filters to the dashboard
+```
+
+**Work order**
+
+```text
+1. #110 Expose project counts
+2. #115 Add project status fields
+3. #120 Build the project summary (this)
+4. #130 Add filters to the dashboard
+```
+
+</details>
+
+See the [complete clipboard outputs](vscode/README.md#full-map-and-critical-path) and [how the viewer calls the CLI](docs/architecture/data-flow.md#viewer-startup).
 
 **Project windows and repo focus.** Open a project folder to load Work Plan. An empty editor window waits without loading repositories. Enable `workPlan.autoFocusRepo` to show the configured repo that matches your open folder.
 
@@ -328,7 +367,7 @@ Install it from either registry:
 - **VS Code Marketplace:** Extensions view → search **"Work Plan"** (publisher `stylusnexus`), or `code --install-extension stylusnexus.work-plan-viewer`.
 - **Open VSX** (VS Codium / Cursor / Windsurf): search **"Work Plan"**, or `ovsx get stylusnexus.work-plan-viewer`.
 
-The extension **shells out to the `work-plan` CLI**, so install the CLI too (npm or any method above). Its **Refresh Track** action requires a CLI dated 2026.10.20 or later. It blocks earlier dates and the known unsafe same-day build `2026.10.20+6477802`, which can overwrite issue titles in malformed tables. If `work-plan` isn't on your editor's `PATH` — common when VS Code is launched from the Dock/Finder rather than a terminal — set **`workPlan.cliPath`** in Settings to an absolute launcher path (e.g. `/path/to/work-plan-toolkit/bin/work-plan`, or the npm global bin), then reload the window. Extensions auto-update from the registry.
+The extension requires a separate **`work-plan` CLI** installation. The Claude Code and Codex skills are optional. When the CLI is missing, Tracks shows the npm command, **Install instructions**, and **Retry**. Its **Refresh Track** action requires a CLI dated 2026.10.20 or later. It blocks earlier dates and the known unsafe same-day build `2026.10.20+6477802`, which can overwrite issue titles in malformed tables. If `work-plan` isn't on your editor's `PATH` — common when VS Code is launched from the Dock/Finder rather than a terminal — set **`workPlan.cliPath`** in Settings to an absolute launcher path (e.g. `/path/to/work-plan-toolkit/bin/work-plan`, or the npm global bin), then reload the window. Extensions auto-update from the registry.
 
 > **Windows + WSL (and Remote-SSH / dev containers): install the CLI where the extension *runs*, not where you clicked.** When you open a folder in WSL — e.g. `code .` from a WSL shell, or **Reopen in WSL** (the window shows **`WSL: <distro>`** at the bottom-left) — VS Code runs the extension *inside WSL*, so it looks for `work-plan`, `gh`, `python3`, and `yq` on the **WSL** `PATH`. A CLI installed on **Windows-native** is invisible to it, and you'll see a **"work-plan CLI not found"** banner (or, on older builds, a misleading "Not signed in to GitHub" one) even though `gh` is signed in. Fix: open the **WSL** terminal and run `npm install -g @stylusnexus/work-plan` (plus `gh`, `python3`, `yq`) there, then **reload the window**. The same rule applies to Remote-SSH and dev containers — the CLI must live in the remote, not on your local machine. (`gh auth` is likewise per-environment: `gh auth login` inside WSL authenticates the WSL `gh`, which is what the extension reads.)
 

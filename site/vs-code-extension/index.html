@@ -166,7 +166,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <h1>Work Plan Viewer: the VS Code extension for work-plan</h1>
 <section class="answer" aria-label="Summary">
 <p>Work Plan Viewer (<code>stylusnexus.work-plan-viewer</code>, listed as "Work Plan") is the free, MIT-licensed VS Code extension for the work-plan toolkit: it shows your tracks as a sidebar tree and a Mermaid dependency graph, and lets you edit them without leaving the editor.</p>
-<p>It contains no planning logic of its own; every read goes through <code>work-plan export --json</code> and every write runs a work-plan CLI subcommand, so the extension and the CLI never disagree.</p>
+<p>It contains no planning logic of its own; reads go through <code>work-plan</code> subcommands such as <code>export --json</code> and <code>list-prs --json</code> and every write runs a work-plan CLI subcommand, so the extension and the CLI never disagree.</p>
 </section>
 <ul class="cta">
 <li><a class="btn primary" href="https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer" rel="noopener">Install from the VS Code Marketplace</a></li>
@@ -214,6 +214,16 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <pre><code>#110 → #120 → #130
 #115 → #120 → #130
 Order: #110, #115, #120, #130</code></pre>
+<h3>Task list (Markdown)</h3>
+<pre><code>- [ ] #110 Expose project counts
+- [ ] #115 Add project status fields
+- [ ] #120 Build the project summary (this)
+- [ ] #130 Add filters to the dashboard</code></pre>
+<h3>Work order</h3>
+<pre><code>1. #110 Expose project counts
+2. #115 Add project status fields
+3. #120 Build the project summary (this)
+4. #130 Add filters to the dashboard</code></pre>
 <figure>
 <img src="../assets/untracked-bucket.png" width="776" height="210" loading="lazy" alt="The Untracked node in the Work Plan sidebar with three open issues and a context menu item reading Work Plan: Slot Untracked Issue into Track.">
 <figcaption>The Untracked bucket: open issues no track references, one right-click from a track.</figcaption>
@@ -243,7 +253,7 @@ Order: #110, #115, #120, #130</code></pre>
 </figure>
 
 <h2 id="install">Install Work Plan Viewer</h2>
-<p>Install the extension from either registry, then install the work-plan CLI that it drives.</p>
+<p>Install the extension and its required <code>work-plan</code> CLI separately. The Claude Code and Codex skills are optional. If the CLI is missing, the Tracks view shows the npm command, an Install instructions link and a Retry button.</p>
 <ol>
 <li>Install the extension from the <a href="https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer" rel="noopener">VS Code Marketplace</a> or <a href="https://open-vsx.org/extension/stylusnexus/work-plan-viewer" rel="noopener">Open VSX</a> (for VSCodium, Cursor and Windsurf), or run <code>code --install-extension stylusnexus.work-plan-viewer</code>.</li>
 <li>Install the CLI: <code>npm install -g @stylusnexus/work-plan</code>, or any method on the <a href="../#install">install section of the overview</a>.</li>

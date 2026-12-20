@@ -1,6 +1,8 @@
 # Work Plan — VS Code Extension
 
-The human face of the [`work-plan`](https://github.com/stylusnexus/work-plan-toolkit) CLI. One engine, two faces: the extension is a UI — every read goes through `work-plan export --json` and every write shells to a `work-plan` subcommand, so there's no planning logic duplicated in TypeScript and no drift from the CLI's rules.
+Work Plan Viewer displays the tracks, issues and PRs returned by the [`work-plan` CLI](https://github.com/stylusnexus/work-plan-toolkit). **Install the CLI separately.** The Claude Code and Codex skills are optional.
+
+The viewer calls CLI commands such as `export --json` and `list-prs --json` to read data. It renders the results and sends write actions back to the CLI. See the [viewer and CLI data flow](https://github.com/stylusnexus/work-plan-toolkit/blob/main/docs/architecture/data-flow.md#viewer-startup).
 
 ## What it does
 
@@ -111,6 +113,7 @@ Order: #110, #115, #120, #130
    - VS Code: `code --install-extension stylusnexus.work-plan-viewer`
    - VS Codium / Cursor / Windsurf (Open VSX): `ovsx get stylusnexus.work-plan-viewer`
 2. **The CLI** (the extension drives it) — `npm install -g @stylusnexus/work-plan`, or any method in the [toolkit README](https://github.com/stylusnexus/work-plan-toolkit#install).
+   If the CLI is missing, Tracks shows the npm command, **Install instructions**, and **Retry**. Install the CLI, then select **Retry**.
 3. If `work-plan` isn't on your editor's `PATH` (common when VS Code is opened from the Dock/Finder, not a terminal), set **`workPlan.cliPath`** to an absolute launcher path and reload the window.
 
 > **WSL / Remote-SSH / dev containers:** install the CLI **inside the remote**, not on your local machine. If the window shows **`WSL: <distro>`** (or a remote) at the bottom-left, the extension runs there and looks for `work-plan` / `gh` / `python3` / `yq` on the **remote** `PATH` — a Windows-native install is invisible to it. Run `npm install -g @stylusnexus/work-plan` in the WSL/remote terminal and reload the window. (`gh auth login` is also per-environment — sign in inside WSL so the WSL `gh` the extension reads is authenticated.)
