@@ -103,6 +103,7 @@ python3 skills/work-plan/work_plan.py brief
 - Shared helpers: `skills/work-plan/lib/` (`config.py`, `frontmatter.py`, `tracks.py`, `github_state.py`, `git_state.py`, `status_table.py`, `prompts.py`).
 - Tests: `skills/work-plan/tests/` (stdlib `unittest`, offline).
 - Slash-command alias: `installer/work-plan.md`. Skill prompt: `skills/work-plan/SKILL.md`.
+- Architecture and process diagrams: [architecture index](docs/architecture.md), [data flows](docs/architecture/data-flow.md), and [diagram assets](docs/architecture/diagrams/). Some flows are inline Mermaid in the architecture docs; standalone diagrams live in the assets directory as SVG, with HTML sources where available.
 - Specs/plans: `docs/superpowers/specs/`, `docs/superpowers/plans/`.
 - Source → runtime: `skills/work-plan/` → `~/.claude/skills/work-plan/` (via `install.sh`).
 
@@ -138,6 +139,7 @@ Conventional Commits. PR titles become squash-merge commit messages. Types: `fea
 
 When a change warrants it, update the docs **in the same PR** as the code — don't defer:
 
+- **Architecture diagrams and process flows** — when a change affects component boundaries, CLI/viewer responsibilities, data relationships, or a workflow shown in a diagram, update the affected diagrams and their text descriptions in the same PR. For files with an HTML source and an SVG embed, update both. Preview changed diagrams and check that links and embeds still resolve.
 - **vscode/CHANGELOG.md** — a new top entry whenever `vscode/package.json`'s version is bumped (the Marketplace Changelog tab). Hand-maintained; **don't confuse it with the root `CHANGELOG.md`**, which the bot writes.
 - **README.md** (root) — when you add/rename/remove a subcommand or flag, or change user-visible behavior. The command tables (the `## Commands` reference and the quick-start table near the top) are hand-maintained; update both rows if the change touches a command listed in each.
 - **vscode/README.md** — when the VS Code extension's surface changes (a new lens/sort/command, a new tree affordance, a confirm flow).
