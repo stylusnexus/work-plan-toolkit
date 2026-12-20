@@ -53,37 +53,44 @@ A loading bar shows while the CLI fetch runs, and concurrent refreshes are coale
 ![Critical-path view with a traced issue](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path.png)
 *The critical-path view (example data): columns by steps from startable, red ⛔ blocked and amber ⏳ waiting issues, and a clicked issue's chain faded in and printed as text with a Copy button. Owner, Status and Milestone filters sit beside Track, and a progress summary by track and milestone sits above the graph.*
 
-**Copy formats.** With an issue clicked, the **Format** dropdown and **Copy** button above the flow put the chain on the clipboard. Closed issues and status marks are left out, and the extension remembers your format. Shown for #120 in the example above:
+### Full Map and Critical Path
 
-*Path* — numbers only, one line per path in work order, plus an `Order:` line (with more than 30 paths it falls back to the work order list):
+![Full Map of an example project with three tracks, linked issues, and the issue detail table](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/full-map.png)
 
+**Show full map** displays the tracks, issues and dependencies across the selected repo. Use **SVG** or **PNG** in the graph toolbar to save the current view as an image.
+
+![Critical Path with issue #120 selected, its dependencies traced, and Format and Copy controls visible](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path-copy.png)
+
+In **Show critical path**, select an issue, choose a **Format**, then click **Copy**. The viewer puts the traced issue chain on your clipboard and remembers your format.
+
+![Format menu with Path, Task list (markdown), and Work order](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/critical-path-formats.png)
+
+For example, when both #110 and #115 must finish before #120, and #120 blocks #130, the three formats return:
+
+**Path** gives one line per branch. When there are multiple paths, the comma-delimited `Order:` line lists each issue once in dependency order.
+
+```text
+#110 → #120 → #130
+#115 → #120 → #130
+Order: #110, #115, #120, #130
 ```
-#101 → #110 → #120 → #130
-#102 → #110 → #120 → #130
-#103 → #120 → #130
-Order: #101, #102, #103, #110, #120, #130
+
+**Task list (markdown)** gives a checklist you can paste into an issue or PR.
+
+```markdown
+- [ ] #110 Expose project counts
+- [ ] #115 Add project status fields
+- [ ] #120 Build the project summary (this)
+- [ ] #130 Add filters to the dashboard
 ```
 
-*Task list (markdown)* — for a GitHub issue or PR body; marks the clicked issue and work in progress:
+**Work order** gives a numbered list with issue titles.
 
-```
-- [ ] #101 fix(landing): pricing copy matches waitlist mode
-- [ ] #102 fix(landing): name the product on the first screen (in progress)
-- [ ] #103 feat(growth): capture signup source
-- [ ] #110 chore(launch): open signup to the public
-- [ ] #120 chore(marketing): send the launch-day email (this)
-- [ ] #130 feat(feedback): collect first-week feedback
-```
-
-*Work order* — a numbered list with titles, for Slack, notes or an AI prompt:
-
-```
-1. #101 fix(landing): pricing copy matches waitlist mode
-2. #102 fix(landing): name the product on the first screen (in progress)
-3. #103 feat(growth): capture signup source
-4. #110 chore(launch): open signup to the public
-5. #120 chore(marketing): send the launch-day email (this)
-6. #130 feat(feedback): collect first-week feedback
+```text
+1. #110 Expose project counts
+2. #115 Add project status fields
+3. #120 Build the project summary (this)
+4. #130 Add filters to the dashboard
 ```
 
 ![Public-repo confirm modal](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/write-confirm-modal.png)

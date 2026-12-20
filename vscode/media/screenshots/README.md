@@ -8,6 +8,9 @@ your dark theme is great, crop tight to the relevant UI.
 |---|---|
 | `sidebar-tree.png` | The **Work Plan sidebar** — repos → tracks, status dots, open counts, the ⚠ badge on the public repo. (You basically already have this.) |
 | `dependency-graph.png` | The **Mermaid dependency/flow graph + detail panel** — click a track so it's highlighted, with the issue table/blockers/next-up visible. |
+| `full-map.png` | The selected repository's Full Map and issue table, using example tracks and issues. |
+| `critical-path-copy.png` | An issue selected in Critical Path, with its trace and the Format and Copy controls. |
+| `critical-path-formats.png` | The Format dropdown showing the three clipboard formats. |
 | `critical-path.png` | The **Show critical path** view with an issue clicked: columns by steps from startable, the text flow with Copy, red ⛔ / amber ⏳ marks. Captured from example data (`your-org/myapp`), not a real repo. |
 | `write-confirm-modal.png` | The **public-repo confirm modal** — right-click `work-plan-viewer` → Edit Track Fields → change status, capture the "Write anyway / Keep private" dialog. |
 | `untracked-bucket.png` | A repo's **⊘ Untracked (N)** node expanded, showing open issues in no track (right-click → Slot into a track). |
