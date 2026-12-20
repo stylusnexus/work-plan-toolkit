@@ -297,8 +297,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.27.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.27.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.27.1** — **Work Plan waits for a project folder.** Empty windows show an open-folder prompt. With automatic repo focus on, Tracks waits for the first lookup before showing repository rows. The feature guide includes new screenshots and Critical Path copy examples.
 - **v0.27.0** — **Repo focus applies at once, and one repo can be refreshed.** Right-click a repo under Pull Requests and choose **Refresh PRs**. With a repo focus on, both views show only that repo straight away, except on the first start in a workspace. Dependency security updates, including DOMPurify in the graph.
 - **v0.26.1** — **Faster repo focus.** While one repo is focused, the viewer loads that repo only. Update the CLI to get the speed-up.
 - **v0.26.0** — **Open pull requests, and a plan that stays current.** A new read-only **Pull Requests** view sits between Tracks and Plans (it needs a CLI with `list-prs`). The new `workPlan.sharedPlanSyncInterval` setting (off by default) pulls the shared plan on a timer. Mermaid is updated to 12.4.1.

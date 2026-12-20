@@ -6,6 +6,20 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.27.1] - 2026-12-20
+
+### Fixed
+
+- Empty editor windows wait for a project folder before loading Work Plan
+  repositories. Tracks shows an open-folder prompt while it waits.
+- Tracks waits for the initial repo-focus lookup before showing repository
+  rows in a new workspace. Setup prompts wait for a configuration result.
+
+### Documentation
+
+- Added screenshots for Full Map, Critical Path, and Pull Requests, along
+  with examples of the three Critical Path clipboard formats.
+
 ## [0.27.0] - 2026-12-16
 
 ### Added
