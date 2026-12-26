@@ -4,6 +4,7 @@ import type { CliResult, CliRunner } from "./cli.ts";
 import { CliError } from "./cli.ts";
 import {
   actionToArgs,
+  confirmVerdicts,
   executeWrite,
 } from "./write.ts";
 import type { WriteAction, ConfirmDecision, ConfirmPrompt } from "./write.ts";
@@ -1271,5 +1272,76 @@ describe("executeWrite — #241 guard outcomes", () => {
     const { run } = recordingRunner([{ code: 0, stdout: "✓ Slotted #30 into 't'.", stderr: "" }]);
     const outcome = await executeWrite(run, action, neverConfirm());
     assert.deepEqual(outcome, { status: "written", stdout: "✓ Slotted #30 into 't'." });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// confirmVerdicts — bulk Confirm Verdict
+// ---------------------------------------------------------------------------
+
+describe("confirmVerdicts", () => {
+  const ok: CliResult = { code: 0, stdout: "✓ confirmed", stderr: "" };
+  const gate = (token: string): CliResult => ({
+    code: 0,
+    stdout: JSON.stringify({ needs_confirm: true, reason: "org/pub is PUBLIC", token }),
+    stderr: "",
+  });
+  const promptSpy = (decision: ConfirmDecision) => {
+    const reasons: string[] = [];
+    const confirm: ConfirmPrompt = (r) => { reasons.push(r); return Promise.resolve(decision); };
+    return { confirm, reasons };
+  };
+
+  test("writes the one picked verdict to every doc, across repos", async () => {
+    const { run, calls } = recordingRunner([ok, ok]);
+    const res = await confirmVerdicts(
+      run, [{ repoKey: "r1", rel: "a.md" }, { repoKey: "r2", rel: "b.md" }], "shipped", neverConfirm());
+    assert.deepEqual(calls, [
+      ["plan-confirm", "--repo=r1", "--verdict=shipped", "--", "a.md"],
+      ["plan-confirm", "--repo=r2", "--verdict=shipped", "--", "b.md"],
+    ]);
+    assert.deepEqual(res, { written: ["a.md", "b.md"], declined: [], failed: [] });
+  });
+
+  test("public repo: asks once, and still sends each doc its own token", async () => {
+    const { run, calls } = recordingRunner([gate("t1"), ok, gate("t2"), ok]);
+    const { confirm, reasons } = promptSpy("writeAnyway");
+    const res = await confirmVerdicts(
+      run, [{ repoKey: "pub", rel: "a.md" }, { repoKey: "pub", rel: "b.md" }], "dead", confirm);
+    assert.equal(reasons.length, 1);
+    assert.match(reasons[0], /all 2 selected plans in this repo/);
+    assert.ok(calls[1].includes("--confirm=t1"));
+    assert.ok(calls[3].includes("--confirm=t2"));
+    assert.deepEqual(res.written, ["a.md", "b.md"]);
+  });
+
+  test("approval for one public repo does not carry over to another", async () => {
+    const { run } = recordingRunner([gate("t1"), ok, gate("t2"), ok]);
+    const { confirm, reasons } = promptSpy("writeAnyway");
+    await confirmVerdicts(
+      run, [{ repoKey: "pub1", rel: "a.md" }, { repoKey: "pub2", rel: "b.md" }], "shipped", confirm);
+    assert.equal(reasons.length, 2);
+  });
+
+  test("declining a public repo skips its docs but still writes other repos", async () => {
+    const { run, calls } = recordingRunner([gate("t1"), ok]);
+    const { confirm, reasons } = promptSpy("cancel");
+    const res = await confirmVerdicts(run, [
+      { repoKey: "pub", rel: "a.md" },
+      { repoKey: "pub", rel: "b.md" },
+      { repoKey: "priv", rel: "c.md" },
+    ], "shipped", confirm);
+    assert.equal(reasons.length, 1);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(res, { written: ["c.md"], declined: ["a.md", "b.md"], failed: [] });
+  });
+
+  test("one failing doc is reported and the rest are still written", async () => {
+    const { run } = recordingRunner([ok, { code: 1, stdout: "", stderr: "not a file" }, ok]);
+    const res = await confirmVerdicts(
+      run, ["a.md", "b.md", "c.md"].map((rel) => ({ repoKey: "r1", rel })), "partial", neverConfirm());
+    assert.deepEqual(res.written, ["a.md", "c.md"]);
+    assert.equal(res.failed.length, 1);
+    assert.equal(res.failed[0].rel, "b.md");
   });
 });
