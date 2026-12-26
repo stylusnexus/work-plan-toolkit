@@ -412,6 +412,15 @@ export class PlansProvider implements vscode.TreeDataProvider<PlanNode> {
     this._onDidChangeTreeData.fire(undefined);
   }
 
+  /** Scan one repo now, even if it is collapsed, and re-render. Unlike refresh(),
+   *  the repo's plans stay in the stalled roll-up. Rejects if the scan fails. */
+  async rescan(repoKey: string): Promise<void> {
+    const res = await planStatus(this.runner, repoKey, this.stallDays() ?? undefined);
+    this.cache.set(repoKey, { docs: res.docs, repoRoot: res.repo });
+    this._ensureGitWatcher(repoKey, res.repo);
+    this._onDidChangeTreeData.fire(undefined);
+  }
+
   /**
    * Re-renders the Plans tree WITHOUT clearing the scan cache. Use for
    * display-only changes — ack/un-ack, stall-threshold tweaks, repo-list shifts

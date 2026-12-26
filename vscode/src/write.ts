@@ -565,3 +565,73 @@ function withConfirmToken(args: string[], token: string): string[] {
   }
   return [...args.slice(0, sepIdx), flag, ...args.slice(sepIdx)];
 }
+
+// ---------------------------------------------------------------------------
+// writePlanBatch — one plan action across a multi-selection
+// ---------------------------------------------------------------------------
+
+/** What happened to each doc in a batch. `declined` = the public-repo prompt was refused. */
+export interface PlanBatchResult {
+  written: string[];
+  declined: string[];
+  failed: { rel: string; message: string }[];
+}
+
+/**
+ * Runs one plan action on several docs, one CLI call at a time.
+ *
+ * The public-repo prompt is asked once per repo, not once per doc: the answer
+ * covers that repo's remaining docs, and the prompt says so. A doc that fails is
+ * recorded and the rest still run, so the caller can report exactly what landed.
+ *
+ * `problem` reads a finished call's stdout for an outcome the CLI reports without
+ * failing (such as a restore blocked by an existing file). A message means failed.
+ */
+export async function writePlanBatch(
+  run: CliRunner,
+  targets: { repoKey: string; rel: string }[],
+  action: (target: { repoKey: string; rel: string }) => WriteAction,
+  confirm: ConfirmPrompt,
+  problem: (stdout: string) => string | null = () => null,
+): Promise<PlanBatchResult> {
+  const result: PlanBatchResult = { written: [], declined: [], failed: [] };
+  const answers = new Map<string, ConfirmDecision>();
+  for (const { repoKey, rel } of targets) {
+    if (answers.get(repoKey) === "cancel") {
+      result.declined.push(rel);
+      continue;
+    }
+    const askOncePerRepo: ConfirmPrompt = async (reason) => {
+      const known = answers.get(repoKey);
+      if (known) { return known; }
+      const count = targets.filter((t) => t.repoKey === repoKey).length;
+      const decision = await confirm(
+        count > 1
+          ? `${reason}\n\nYour answer applies to all ${count} selected plans in this repo.`
+          : reason,
+      );
+      answers.set(repoKey, decision);
+      return decision;
+    };
+    try {
+      const outcome = await executeWrite(run, action({ repoKey, rel }), askOncePerRepo);
+      if (outcome.status !== "written") {
+        result.declined.push(rel);
+        continue;
+      }
+      const message = problem(outcome.stdout);
+      if (message) { result.failed.push({ rel, message }); } else { result.written.push(rel); }
+    } catch (err: unknown) {
+      result.failed.push({ rel, message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return result;
+}
+
+/** Why a `plan-unarchive --json` call restored nothing, or null when it did. */
+export function restoreProblem(stdout: string): string | null {
+  let outcome: string | undefined;
+  try { outcome = (JSON.parse(stdout) as { outcome?: string }).outcome; } catch { /* unparseable */ }
+  if (outcome === "restored" || outcome === "restored_local") { return null; }
+  return outcome === "skipped_collision" ? "a live doc already exists there" : "could not restore it";
+}

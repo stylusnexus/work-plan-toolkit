@@ -187,6 +187,14 @@ export function archivableSelection(
   return out;
 }
 
+/** Whether a drift baseline can watch this plan. A plan that lists no files, or
+ *  mostly files outside the repo, has no verdict to compare, and a confirmed
+ *  verdict silences drift. The CLI refuses all three. */
+export function canBaseline(doc: PlanDoc): boolean {
+  return !doc.override &&
+    (doc.verdict === "shipped" || doc.verdict === "partial" || doc.verdict === "dead");
+}
+
 /** A generic doc node target distilled from a tree selection (#396). */
 export interface DocTarget {
   repoKey: string;

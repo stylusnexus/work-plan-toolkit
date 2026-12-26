@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.27.1",
+  "version": "0.28.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -259,6 +259,11 @@
       {
         "command": "workPlan.plans.archiveAllShipped",
         "title": "Archive shipped plans…",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.plans.refreshRepo",
+        "title": "Refresh Plans",
         "category": "Work Plan"
       },
       {
@@ -735,7 +740,7 @@
         },
         {
           "command": "workPlan.plans.unacknowledge",
-          "when": "view == workPlan.plans && viewItem == workPlanAckedPlan",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanAckedPlan/",
           "group": "1_ack"
         },
         {
@@ -745,7 +750,7 @@
         },
         {
           "command": "workPlan.plans.clearDocAck",
-          "when": "view == workPlan.plans && viewItem == workPlanPlanDocAcked",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanPlanDocAcked/",
           "group": "1_ack"
         },
         {
@@ -760,12 +765,12 @@
         },
         {
           "command": "workPlan.plans.confirmVerdict",
-          "when": "view == workPlan.plans && (viewItem =~ /^workPlanPlan-/ || viewItem == workPlanAckedPlan)",
+          "when": "view == workPlan.plans && (viewItem =~ /^workPlanPlan-/ || viewItem =~ /^workPlanAckedPlan/)",
           "group": "2_confirm"
         },
         {
           "command": "workPlan.plans.clearConfirmation",
-          "when": "view == workPlan.plans && viewItem == workPlanPlanConfirmed",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanPlanConfirmed/",
           "group": "2_confirm"
         },
         {
@@ -786,6 +791,11 @@
         {
           "command": "workPlan.prs.refreshRepo",
           "when": "view == workPlan.prs && viewItem == workPlanPrRepo",
+          "group": "0_refresh@1"
+        },
+        {
+          "command": "workPlan.plans.refreshRepo",
+          "when": "view == workPlan.plans && viewItem =~ /workPlanPlansRepo/",
           "group": "0_refresh@1"
         },
         {
@@ -888,6 +898,10 @@
         },
         {
           "command": "workPlan.plans.archiveAllShipped",
+          "when": "false"
+        },
+        {
+          "command": "workPlan.plans.refreshRepo",
           "when": "false"
         },
         {

@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isStalledForDisplay, planBucket, planDescription, ackKey, unregisteredTrackRepos,
-         BUCKET_META, BUCKET_RANK, LEGEND, isArchivable, archivableSelection, selectedDocNodes } from "./planModel.ts";
+         BUCKET_META, BUCKET_RANK, LEGEND, isArchivable, archivableSelection, selectedDocNodes, canBaseline } from "./planModel.ts";
 import type { PlanBucket } from "./planModel.ts";
 import type { Export, PlanDoc, Track } from "./model.ts";
 
@@ -357,5 +358,47 @@ describe("selectedDocNodes (#396)", () => {
   test("carries the full doc in each target", () => {
     const result = selectedDocNodes([docNode("r1", { rel: "a.md", verdict: "dead" })], alwaysTrue);
     assert.equal(result[0].doc.verdict, "dead");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Plans menu rules (package.json)
+// ---------------------------------------------------------------------------
+
+describe("undo menu rules (#691, #692)", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const items: { command: string; when: string }[] = pkg.contributes.menus["view/item/context"];
+  const cases: [string, string][] = [
+    ["clearConfirmation", "workPlanPlanConfirmed"],
+    ["clearDocAck", "workPlanPlanDocAcked"],
+    ["unacknowledge", "workPlanAckedPlan"],
+  ];
+  for (const [command, state] of cases) {
+    const when = items.find((m) => m.command === `workPlan.plans.${command}`)!.when;
+    const pattern = new RegExp(/viewItem =~ \/(.+)\//.exec(when)![1]);
+
+    test(`${command} shows on its state, including shipped plans tagged archivable`, () => {
+      assert.match(state, pattern);
+      assert.match(`${state} archivable`, pattern);
+    });
+
+    test(`${command} stays hidden on other plans`, () => {
+      assert.doesNotMatch("workPlanPlan-shipped archivable", pattern);
+      for (const [, other] of cases) {
+        if (other !== state) { assert.doesNotMatch(other, pattern); }
+      }
+    });
+  }
+});
+
+describe("canBaseline (#695)", () => {
+  test("only plans with a verdict that can change later", () => {
+    for (const verdict of ["shipped", "partial", "dead"] as const) {
+      assert.equal(canBaseline(archDoc({ verdict })), true);
+    }
+    for (const verdict of ["manifest-less", "foreign"] as const) {
+      assert.equal(canBaseline(archDoc({ verdict })), false);
+    }
+    assert.equal(canBaseline(archDoc({ verdict: "shipped", override: "shipped" })), false);
   });
 });

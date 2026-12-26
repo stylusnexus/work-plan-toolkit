@@ -10,7 +10,8 @@ declared files were deleted, silently regressing to partial). It is the third
 
 Frontmatter-only (never the body/manifest/checkboxes/banner). The baseline value
 is computed authoritatively here (the same evaluator plan-status uses), not taken
-from the caller.
+from the caller. A plan with no verdict to watch (it lists no files, or mostly
+files outside the repo) or that has a confirmed verdict is refused.
 
 Usage:
     work_plan.py plan-baseline --repo=<key> [--confirm=<token>] -- <rel>
@@ -24,7 +25,7 @@ from lib import doc_discovery
 from lib import plan_fm
 from lib import verdict as verdict_mod
 from lib.prompts import parse_flags
-from commands.plan_status import evaluate_doc
+from commands.plan_status import WATCHABLE_VERDICTS, evaluate_doc
 
 KNOWN = {"--repo", "--clear", "--confirm"}
 
@@ -59,6 +60,29 @@ def run(args: list) -> int:
         print(f"ERROR: '{rel}' is not a file inside {local}", file=sys.stderr)
         return 1
 
+    if not clear:
+        # Compute the verdict authoritatively (same evaluator plan-status uses).
+        doc = doc_discovery.Doc(path=doc_path, rel=rel,
+                                kind=doc_discovery.classify_kind(rel))
+        cfg_stall = cfg.get("stall_days")
+        stall_days = cfg_stall if isinstance(cfg_stall, int) else verdict_mod.STALL_DAYS
+        row = evaluate_doc(doc, local, date.today(), verdict_mod.DEAD_DAYS, stall_days)
+        verdict = row["verdict"]
+        # A confirmed verdict silences drift, so a baseline under it does nothing.
+        if row["override"]:
+            print(f"ERROR: '{rel}' has a confirmed verdict, which turns off drift "
+                  f"warnings. Run plan-confirm --clear on it first to watch it.",
+                  file=sys.stderr)
+            return 1
+        # A baseline is only useful if plan-status can later compare against it.
+        # Checked before the public-repo gate, so nobody approves a refused write.
+        if verdict not in WATCHABLE_VERDICTS:
+            why = ("lists no files" if verdict == "manifest-less"
+                   else "mostly lists files outside this repo")
+            print(f"ERROR: '{rel}' {why}, so there is nothing to watch for drift. "
+                  f"Use plan-confirm to record a verdict instead.", file=sys.stderr)
+            return 1
+
     slug = config_mod.resolve_github_for_folder(repo, cfg)
     action = "clearing the verdict baseline on" if clear else f"stamping a verdict baseline on '{rel}' via"
     if not plan_fm.public_repo_gate(slug, rel, cfg, flags.get("--confirm"), action):
@@ -70,14 +94,6 @@ def run(args: list) -> int:
             return 0
         print(f"✓ cleared verdict baseline on {rel} (frontmatter only).")
         return 0
-
-    # Compute the verdict authoritatively (same evaluator plan-status uses).
-    doc = doc_discovery.Doc(path=doc_path, rel=rel,
-                            kind=doc_discovery.classify_kind(rel))
-    cfg_stall = cfg.get("stall_days")
-    stall_days = cfg_stall if isinstance(cfg_stall, int) else verdict_mod.STALL_DAYS
-    row = evaluate_doc(doc, local, date.today(), verdict_mod.DEAD_DAYS, stall_days)
-    verdict = row["verdict"]
 
     plan_fm.set_key(doc_path, "verdict_baseline", verdict)
     print(f"✓ {rel} baseline stamped at '{verdict}' — wrote verdict_baseline to "
