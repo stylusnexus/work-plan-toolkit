@@ -365,18 +365,28 @@ describe("selectedDocNodes (#396)", () => {
 // Plans menu rules (package.json)
 // ---------------------------------------------------------------------------
 
-describe("Clear Confirmation menu rule (#691)", () => {
+describe("undo menu rules (#691, #692)", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const items: { command: string; when: string }[] = pkg.contributes.menus["view/item/context"];
-  const when = items.find((m) => m.command === "workPlan.plans.clearConfirmation")!.when;
-  const pattern = new RegExp(/viewItem =~ \/(.+)\//.exec(when)![1]);
+  const cases: [string, string][] = [
+    ["clearConfirmation", "workPlanPlanConfirmed"],
+    ["clearDocAck", "workPlanPlanDocAcked"],
+    ["unacknowledge", "workPlanAckedPlan"],
+  ];
+  for (const [command, state] of cases) {
+    const when = items.find((m) => m.command === `workPlan.plans.${command}`)!.when;
+    const pattern = new RegExp(/viewItem =~ \/(.+)\//.exec(when)![1]);
 
-  test("shows on every confirmed plan, including shipped ones tagged archivable", () => {
-    assert.match("workPlanPlanConfirmed", pattern);
-    assert.match("workPlanPlanConfirmed archivable", pattern);
-  });
+    test(`${command} shows on its state, including shipped plans tagged archivable`, () => {
+      assert.match(state, pattern);
+      assert.match(`${state} archivable`, pattern);
+    });
 
-  test("stays hidden on a plan with no confirmed verdict", () => {
-    assert.doesNotMatch("workPlanPlan-shipped archivable", pattern);
-  });
+    test(`${command} stays hidden on other plans`, () => {
+      assert.doesNotMatch("workPlanPlan-shipped archivable", pattern);
+      for (const [, other] of cases) {
+        if (other !== state) { assert.doesNotMatch(other, pattern); }
+      }
+    });
+  }
 });

@@ -735,7 +735,7 @@
         },
         {
           "command": "workPlan.plans.unacknowledge",
-          "when": "view == workPlan.plans && viewItem == workPlanAckedPlan",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanAckedPlan/",
           "group": "1_ack"
         },
         {
@@ -745,7 +745,7 @@
         },
         {
           "command": "workPlan.plans.clearDocAck",
-          "when": "view == workPlan.plans && viewItem == workPlanPlanDocAcked",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanPlanDocAcked/",
           "group": "1_ack"
         },
         {
@@ -760,7 +760,7 @@
         },
         {
           "command": "workPlan.plans.confirmVerdict",
-          "when": "view == workPlan.plans && (viewItem =~ /^workPlanPlan-/ || viewItem == workPlanAckedPlan)",
+          "when": "view == workPlan.plans && (viewItem =~ /^workPlanPlan-/ || viewItem =~ /^workPlanAckedPlan/)",
           "group": "2_confirm"
         },
         {

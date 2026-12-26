@@ -4,8 +4,9 @@ import type { CliResult, CliRunner } from "./cli.ts";
 import { CliError } from "./cli.ts";
 import {
   actionToArgs,
-  confirmVerdicts,
   executeWrite,
+  restoreProblem,
+  writePlanBatch,
 } from "./write.ts";
 import type { WriteAction, ConfirmDecision, ConfirmPrompt } from "./write.ts";
 
@@ -1276,10 +1277,15 @@ describe("executeWrite — #241 guard outcomes", () => {
 });
 
 // ---------------------------------------------------------------------------
-// confirmVerdicts — bulk Confirm Verdict
+// writePlanBatch — one plan action across a multi-selection
 // ---------------------------------------------------------------------------
 
-describe("confirmVerdicts", () => {
+describe("writePlanBatch", () => {
+  const confirmVerdicts = (
+    run: CliRunner, targets: { repoKey: string; rel: string }[],
+    verdict: "shipped" | "partial" | "dead", confirm: ConfirmPrompt,
+  ) => writePlanBatch(run, targets, (t) => ({ kind: "planConfirm", ...t, verdict }), confirm);
+
   const ok: CliResult = { code: 0, stdout: "✓ confirmed", stderr: "" };
   const gate = (token: string): CliResult => ({
     code: 0,
@@ -1343,5 +1349,19 @@ describe("confirmVerdicts", () => {
     assert.deepEqual(res.written, ["a.md", "c.md"]);
     assert.equal(res.failed.length, 1);
     assert.equal(res.failed[0].rel, "b.md");
+  });
+
+  test("a restore blocked by an existing file counts as failed, not written", async () => {
+    const reply = (outcome: string): CliResult => ({ code: 0, stdout: JSON.stringify({ outcome }), stderr: "" });
+    const { run } = recordingRunner([reply("restored"), reply("skipped_collision"), reply("restored_local")]);
+    const res = await writePlanBatch(
+      run, ["a.md", "b.md", "c.md"].map((rel) => ({ repoKey: "r1", rel })),
+      (t) => ({ kind: "planUnarchive", ...t }), neverConfirm(), restoreProblem);
+    assert.deepEqual(res.written, ["a.md", "c.md"]);
+    assert.deepEqual(res.failed, [{ rel: "b.md", message: "a live doc already exists there" }]);
+  });
+
+  test("a restore reply that cannot be read is never reported as restored", () => {
+    assert.equal(restoreProblem("not json"), "could not restore it");
   });
 });
