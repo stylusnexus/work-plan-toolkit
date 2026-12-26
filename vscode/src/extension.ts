@@ -4427,6 +4427,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("workPlan.plans.refresh", () => {
       plansProvider.refresh();
     }),
+    vscode.commands.registerCommand(
+      "workPlan.plans.refreshRepo",
+      (n?: { kind?: string; repoKey?: string }) => {
+        if (n?.kind === "repo" && n.repoKey) plansProvider.refresh(n.repoKey);
+      },
+    ),
   );
 
   // Legend (#348) — an informational QuickPick decoding the verdict icons. Each
