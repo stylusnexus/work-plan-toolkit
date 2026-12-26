@@ -765,7 +765,7 @@
         },
         {
           "command": "workPlan.plans.clearConfirmation",
-          "when": "view == workPlan.plans && viewItem == workPlanPlanConfirmed",
+          "when": "view == workPlan.plans && viewItem =~ /^workPlanPlanConfirmed/",
           "group": "2_confirm"
         },
         {

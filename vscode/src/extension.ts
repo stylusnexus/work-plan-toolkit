@@ -35,7 +35,7 @@ import { exportCarriesLabels, isLabelQuery, parseSearchQuery, searchIssues } fro
 import { SearchPanel } from "./webview/searchPanel.ts";
 import type { TrackSort } from "./tree.ts";
 import { gateRunner, makeTimedSync, parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
-import { executeWrite } from "./write.ts";
+import { confirmVerdicts, executeWrite } from "./write.ts";
 import type { ConfirmPrompt, WriteOutcome } from "./write.ts";
 import { resolveContainedFile } from "./pathSafety.ts";
 
@@ -3742,13 +3742,21 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(
       "workPlan.plans.confirmVerdict",
-      // Intentionally single-only (#396): picks one verdict via QuickPick; operates
-      // on the clicked node only, ignoring any multi-selection passed by VS Code.
-      async (n?: { kind?: string; repoKey?: string; doc?: { rel?: string } }) => {
+      // Same (clickedNode, fullSelection[]) shape as archive. One verdict is
+      // picked for the whole selection. Docs that already carry a human verdict
+      // are left out, so a batch never overwrites an earlier decision.
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
         if (n?.kind !== "doc" || !n.repoKey || !n.doc?.rel) return;
         const { repoKey } = n;
         const rel = n.doc.rel;
         const filename = rel.split("/").pop() ?? rel;
+        const nodes = Array.isArray(selected) && selected.length > 1 ? selected : [n];
+        const targets = selectedDocNodes(nodes, (doc) => !doc.override);
+        const alreadyConfirmed = selectedDocNodes(nodes, (doc) => !!doc.override).length;
+        const isBatch = targets.length > 1;
         const pick = await vscode.window.showQuickPick(
           [
             { label: "$(pass-filled) Shipped", verdict: "shipped" as const, description: "Done — the banner is correct" },
@@ -3756,11 +3764,47 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
             { label: "$(circle-slash) Dead", verdict: "dead" as const, description: "Abandoned" },
           ],
           {
-            title: `Confirm verdict for ${filename}`,
-            placeHolder: "Pick the verdict to write into the doc's frontmatter",
+            title: `Confirm verdict for ${isBatch ? `${targets.length} selected plans` : filename}`,
+            placeHolder: isBatch
+              ? "Pick one verdict to write into every selected doc's frontmatter"
+              : "Pick the verdict to write into the doc's frontmatter",
           },
         );
         if (!pick) return;
+        if (isBatch) {
+          const names = targets.slice(0, 10).map((t) => t.rel.split("/").pop());
+          const more = targets.length > 10 ? `\n… and ${targets.length - 10} more` : "";
+          const kept = alreadyConfirmed
+            ? `\n\n${alreadyConfirmed} selected plan(s) already have a confirmed verdict and will not change.`
+            : "";
+          const ok = await vscode.window.showWarningMessage(
+            `Confirm ${targets.length} selected plans as ${pick.verdict}?`,
+            {
+              modal: true,
+              detail: `${names.join("\n")}${more}${kept}\n\nWrites verdict_override: ${pick.verdict} to each doc's YAML frontmatter only.`,
+            },
+            "Write frontmatter");
+          if (ok !== "Write frontmatter") return;
+          const result = await withWriteProgress(
+            `Work Plan: confirming ${targets.length} plans as ${pick.verdict}…`,
+            () => confirmVerdicts(runner, targets, pick.verdict, confirmPublicWrite),
+          );
+          for (const key of new Set(targets.map((t) => t.repoKey))) {
+            plansProvider.refresh(key);
+          }
+          const declined = result.declined.length
+            ? `, skipped ${result.declined.length} (kept private)`
+            : "";
+          const summary = `Work Plan: confirmed ${result.written.length} plan(s) as ${pick.verdict}${declined}`;
+          if (result.failed.length) {
+            const first = result.failed[0];
+            vscode.window.showErrorMessage(
+              `${summary}, ${result.failed.length} failed. First failure: ${first.rel} — ${first.message}`);
+          } else {
+            vscode.window.showInformationMessage(`${summary}.`);
+          }
+          return;
+        }
         if (!(await confirmFrontmatterWrite(rel, `Write verdict_override: ${pick.verdict} into the frontmatter of`))) {
           return;
         }

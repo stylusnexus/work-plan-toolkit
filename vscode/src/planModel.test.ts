@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isStalledForDisplay, planBucket, planDescription, ackKey, unregisteredTrackRepos,
@@ -357,5 +358,25 @@ describe("selectedDocNodes (#396)", () => {
   test("carries the full doc in each target", () => {
     const result = selectedDocNodes([docNode("r1", { rel: "a.md", verdict: "dead" })], alwaysTrue);
     assert.equal(result[0].doc.verdict, "dead");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Plans menu rules (package.json)
+// ---------------------------------------------------------------------------
+
+describe("Clear Confirmation menu rule (#691)", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const items: { command: string; when: string }[] = pkg.contributes.menus["view/item/context"];
+  const when = items.find((m) => m.command === "workPlan.plans.clearConfirmation")!.when;
+  const pattern = new RegExp(/viewItem =~ \/(.+)\//.exec(when)![1]);
+
+  test("shows on every confirmed plan, including shipped ones tagged archivable", () => {
+    assert.match("workPlanPlanConfirmed", pattern);
+    assert.match("workPlanPlanConfirmed archivable", pattern);
+  });
+
+  test("stays hidden on a plan with no confirmed verdict", () => {
+    assert.doesNotMatch("workPlanPlan-shipped archivable", pattern);
   });
 });

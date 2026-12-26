@@ -565,3 +565,57 @@ function withConfirmToken(args: string[], token: string): string[] {
   }
   return [...args.slice(0, sepIdx), flag, ...args.slice(sepIdx)];
 }
+
+// ---------------------------------------------------------------------------
+// confirmVerdicts — one verdict across a multi-selection
+// ---------------------------------------------------------------------------
+
+/** What happened to each doc in a batch. `declined` = the public-repo prompt was refused. */
+export interface VerdictBatchResult {
+  written: string[];
+  declined: string[];
+  failed: { rel: string; message: string }[];
+}
+
+/**
+ * Writes one human verdict to several plan docs, one CLI call at a time.
+ *
+ * The public-repo prompt is asked once per repo, not once per doc: the answer
+ * covers that repo's remaining docs, and the prompt says so. A doc that fails is
+ * recorded and the rest still run, so the caller can report exactly what landed.
+ */
+export async function confirmVerdicts(
+  run: CliRunner,
+  targets: { repoKey: string; rel: string }[],
+  verdict: "shipped" | "partial" | "dead",
+  confirm: ConfirmPrompt,
+): Promise<VerdictBatchResult> {
+  const result: VerdictBatchResult = { written: [], declined: [], failed: [] };
+  const answers = new Map<string, ConfirmDecision>();
+  for (const { repoKey, rel } of targets) {
+    if (answers.get(repoKey) === "cancel") {
+      result.declined.push(rel);
+      continue;
+    }
+    const askOncePerRepo: ConfirmPrompt = async (reason) => {
+      const known = answers.get(repoKey);
+      if (known) { return known; }
+      const count = targets.filter((t) => t.repoKey === repoKey).length;
+      const decision = await confirm(
+        count > 1
+          ? `${reason}\n\nYour answer applies to all ${count} selected plans in this repo.`
+          : reason,
+      );
+      answers.set(repoKey, decision);
+      return decision;
+    };
+    try {
+      const outcome = await executeWrite(
+        run, { kind: "planConfirm", repoKey, rel, verdict }, askOncePerRepo);
+      (outcome.status === "written" ? result.written : result.declined).push(rel);
+    } catch (err: unknown) {
+      result.failed.push({ rel, message: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return result;
+}
