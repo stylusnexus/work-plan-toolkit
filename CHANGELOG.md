@@ -6,6 +6,27 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.26+42e7007 — 2026-12-26 (#702)
+
+feat(vscode): act on several plans at once
+
+## Work Plan Viewer 0.28.0
+
+- Confirm Verdict works on several selected plans. The repos are scanned
+  first, and plans that already have a confirmed verdict do not change.
+- Clear Confirmation, Clear Baseline, Clear Saved Acknowledgment,
+  Un-acknowledge and Restore to Live work on a selection.
+- Refresh Plans on a repo's right-click menu scans that repo only.
+- Clear Confirmation, Clear Saved Acknowledgment and Un-acknowledge appear
+  on shipped plans.
+
+## CLI
+
+- `plan-baseline` refuses plans that a baseline cannot watch: plans that
+  list no files in the repo and plans with a confirmed verdict.
+
+Refs #691, #692, #695, #697, #699
+
 ## 2026.12.24+32d9e80 — 2026-12-24 (#690)
 
 chore(deps): bump es-toolkit from 1.47.0 to 1.54.0 in /vscode
