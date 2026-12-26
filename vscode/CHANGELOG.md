@@ -6,6 +6,30 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.28.0] - 2026-12-26
+
+### Added
+
+- **Confirm Verdict on several plans.** Select plans in the Plans view, choose
+  **Confirm Verdict…** and pick one verdict for all of them. Plans that already
+  have a confirmed verdict do not change.
+- **Undo on several plans.** Clear Confirmation, Clear Baseline, Clear Saved
+  Acknowledgment, Un-acknowledge and Restore to Live work on a selection.
+- **Refresh Plans.** Right-click a repo in the Plans view to rescan that repo
+  only.
+
+### Changed
+
+- Stamp Baseline skips plans it cannot watch and says how many. These are plans
+  that list no files in the repo and plans with a confirmed verdict.
+- A bulk Stamp Baseline asks once per public repo, and one failed file no longer
+  stops the rest.
+
+### Fixed
+
+- Clear Confirmation, Clear Saved Acknowledgment and Un-acknowledge appear on
+  shipped plans. They were hidden there.
+
 ## [0.27.1] - 2026-12-20
 
 ### Fixed
