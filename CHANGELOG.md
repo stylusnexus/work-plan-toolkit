@@ -6,6 +6,205 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.24+32d9e80 — 2026-12-24 (#690)
+
+chore(deps): bump es-toolkit from 1.47.0 to 1.54.0 in /vscode
+
+Bumps [es-toolkit](https://github.com/toss/es-toolkit) from 1.47.0 to 1.54.0.
+<details>
+<summary>Release notes</summary>
+<p><em>Sourced from <a href="https://github.com/toss/es-toolkit/releases">es-toolkit's releases</a>.</em></p>
+<blockquote>
+<h2>v1.54.0</h2>
+<p>Released on December 11th, 2026.</p>
+<ul>
+<li>Fixed <code>retry</code> to stop waiting for the delay when the signal is aborted. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2223">#2223</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2256">#2256</a>)</li>
+<li>Fixed <code>isJSONValue</code> to return <code>false</code> for <code>NaN</code> and <code>Infinity</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2241">#2241</a>)</li>
+<li>Fixed <code>reduce</code> in <code>es-toolkit/map</code> and <code>es-toolkit/set</code> to treat a <code>null</code> or <code>undefined</code> initial value as a real accumulator. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2196">#2196</a>)</li>
+<li>Improved the performance of <code>camelCase</code>, <code>kebabCase</code>, <code>snakeCase</code>, and <code>merge</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2233">#2233</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2197">#2197</a>)</li>
+</ul>
+<p>The following change results that v1.53.2 produced, so review them if you relied on the previous behavior.</p>
+<ul>
+<li><code>throttle</code> now runs once at the end of each window during continuous calls, instead of running late or dropping calls. <code>flush</code> now opens a new window from that point. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2247">#2247</a>)</li>
+<li><code>round</code> now rounds a number as the decimal it is written as, so <code>round(1.005, 2)</code> returns <code>1.01</code> instead of <code>1</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2248">#2248</a>)</li>
+<li><code>before</code>, <code>after</code>, <code>negate</code>, <code>curry</code>, and <code>curryRight</code> now call the function with the caller's <code>this</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2246">#2246</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2251">#2251</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2253">#2253</a>)</li>
+</ul>
+<p>The following bring <code>es-toolkit/compat</code> closer to Lodash. Behavior for the affected edge cases now matches Lodash, so results may differ if you relied on the previous output.</p>
+<ul>
+<li>
+<p>Fixed <code>compat/debounce</code> and <code>compat/throttle</code> to match Lodash's timing for <code>maxWait</code>, <code>flush</code>, and trailing calls. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2201">#2201</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2247">#2247</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2257">#2257</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/bind</code>, <code>compat/bindKey</code>, <code>compat/curry</code>, and <code>compat/curryRight</code> to accept <code>_</code> as the placeholder. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2230">#2230</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2254">#2254</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/capitalize</code> to lowercase the string before capitalizing it. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2199">#2199</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/truncate</code> to treat an explicit <code>undefined</code> length as <code>0</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2205">#2205</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/keysIn</code> and <code>compat/defaults</code> to handle inherited keys like Lodash. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2203">#2203</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/rest</code> to treat a negative or <code>NaN</code> start as <code>0</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2200">#2200</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/invoke</code> to return <code>undefined</code> when an intermediate path is missing. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2217">#2217</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/matchesProperty</code> to not match <code>undefined</code> against a defined value. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2220">#2220</a>)</p>
+</li>
+<li>
+<p>Exported the <code>MemoizedFunction</code>, <code>MapCache</code>, and <code>MapCacheConstructor</code> types from <code>es-toolkit/compat</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2194">#2194</a>)</p>
+</li>
+<li>
+<p>Added timing diagrams to the <code>debounce</code> and <code>throttle</code> documentation. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2250">#2250</a>)</p>
+</li>
+<li>
+<p>Aligned the reference documentation across the four languages, and added a lint that checks translations against the English pages. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2235">#2235</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2240">#2240</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2245">#2245</a>)</p>
+</li>
+<li>
+<p>Switched benchmarks to run with mitata on plain Node.js. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2202">#2202</a>, <a href="https://redirect.github.com/toss/es-toolkit/pull/2204">#2204</a>)</p>
+</li>
+</ul>
+<p>We sincerely thank <a href="https://github.com/arba-octo"><code>@​arba-octo</code></a>, <a href="https://github.com/Archibald1948"><code>@​Archibald1948</code></a>, <a href="https://github.com/D-Sketon"><code>@​D-Sketon</code></a>, <a href="https://github.com/dayongkr"><code>@​dayongkr</code></a>, <a href="https://github.com/g4lb"><code>@​g4lb</code></a>, <a href="https://github.com/h00ns"><code>@​h00ns</code></a>, <a href="https://github.com/itisrmk"><code>@​itisrmk</code></a>, <a href="https://github.com/KooYS"><code>@​KooYS</code></a>, <a href="https://github.com/ljjunh"><code>@​ljjunh</code></a>, <a href="https://github.com/raon0211"><code>@​raon0211</code></a>, and <a href="https://github.com/taham8875"><code>@​taham8875</code></a> for their contributions. We appreciate your great efforts!</p>
+<h2>v1.53.2</h2>
+<p>Released on November 6th, 2026.</p>
+<ul>
+<li>Added support for per-function imports like <code>es-toolkit/array/chunk</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2173">#2173</a>)</li>
+<li>Fixed <code>reduceAsync</code> to preserve explicitly provided <code>null</code> and <code>undefined</code> initial values. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2176">#2176</a>)</li>
+<li>Fixed circular dependency warnings in bundlers when importing <code>orderBy</code> or <code>sortBy</code>. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2187">#2187</a>)</li>
+<li>Fixed <code>truncate</code> in <code>es-toolkit/compat</code> to preserve separator boundaries, matching Lodash's behavior. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2180">#2180</a>)</li>
+<li>Fixed <code>isError</code> in <code>es-toolkit/compat</code> to return <code>true</code> for <code>DOMException</code> and error-like objects, matching Lodash's behavior. (<a href="https://redirect.github.com/toss/es-toolkit/pull/2188">#2188</a>)</li>
+</ul>
+<!-- raw HTML omitted -->
+</blockquote>
+<p>... (truncated)</p>
+</details>
+<details>
+<summary>Changelog</summary>
+<p><em>Sourced from <a href="https://github.com/toss/es-toolkit/blob/main/CHANGELOG.md">es-toolkit's changelog</a>.</em></p>
+<blockquote>
+<h2>Version v1.54.0</h2>
+<p>Released on December 11th, 2026.</p>
+<ul>
+<li>Fixed <code>retry</code> to stop waiting for the delay when the signal is aborted. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2223">#2223</a>,
+<a href="https://redirect.github.com/toss/es-toolkit/issues/2256">#2256</a>)</li>
+<li>Fixed <code>isJSONValue</code> to return <code>false</code> for <code>NaN</code> and <code>Infinity</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2241">#2241</a>)</li>
+<li>Fixed <code>reduce</code> in <code>es-toolkit/map</code> and <code>es-toolkit/set</code> to treat a <code>null</code> or
+<code>undefined</code> initial value as a real accumulator. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2196">#2196</a>)</li>
+<li>Improved the performance of <code>camelCase</code>, <code>kebabCase</code>, <code>snakeCase</code>, and <code>merge</code>.
+(<a href="https://redirect.github.com/toss/es-toolkit/issues/2233">#2233</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2197">#2197</a>)</li>
+</ul>
+<p>The following change results that v1.53.2 produced, so review them if you relied on
+the previous behavior.</p>
+<ul>
+<li><code>throttle</code> now runs once at the end of each window during continuous calls, instead
+of running late or dropping calls. <code>flush</code> now opens a new window from that point.
+(<a href="https://redirect.github.com/toss/es-toolkit/issues/2247">#2247</a>)</li>
+<li><code>round</code> now rounds a number as the decimal it is written as, so <code>round(1.005, 2)</code>
+returns <code>1.01</code> instead of <code>1</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2248">#2248</a>)</li>
+<li><code>before</code>, <code>after</code>, <code>negate</code>, <code>curry</code>, and <code>curryRight</code> now call the function with
+the caller's <code>this</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2246">#2246</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2251">#2251</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2253">#2253</a>)</li>
+</ul>
+<p>The following bring <code>es-toolkit/compat</code> closer to Lodash. Behavior for the affected
+edge cases now matches Lodash, so results may differ if you relied on the previous output.</p>
+<ul>
+<li>
+<p>Fixed <code>compat/debounce</code> and <code>compat/throttle</code> to match Lodash's timing for
+<code>maxWait</code>, <code>flush</code>, and trailing calls. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2201">#2201</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2247">#2247</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2257">#2257</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/bind</code>, <code>compat/bindKey</code>, <code>compat/curry</code>, and <code>compat/curryRight</code> to
+accept <code>_</code> as the placeholder. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2230">#2230</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2254">#2254</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/capitalize</code> to lowercase the string before capitalizing it. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2199">#2199</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/truncate</code> to treat an explicit <code>undefined</code> length as <code>0</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2205">#2205</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/keysIn</code> and <code>compat/defaults</code> to handle inherited keys like Lodash.
+(<a href="https://redirect.github.com/toss/es-toolkit/issues/2203">#2203</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/rest</code> to treat a negative or <code>NaN</code> start as <code>0</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2200">#2200</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/invoke</code> to return <code>undefined</code> when an intermediate path is missing.
+(<a href="https://redirect.github.com/toss/es-toolkit/issues/2217">#2217</a>)</p>
+</li>
+<li>
+<p>Fixed <code>compat/matchesProperty</code> to not match <code>undefined</code> against a defined value.
+(<a href="https://redirect.github.com/toss/es-toolkit/issues/2220">#2220</a>)</p>
+</li>
+<li>
+<p>Exported the <code>MemoizedFunction</code>, <code>MapCache</code>, and <code>MapCacheConstructor</code> types from
+<code>es-toolkit/compat</code>. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2194">#2194</a>)</p>
+</li>
+<li>
+<p>Added timing diagrams to the <code>debounce</code> and <code>throttle</code> documentation. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2250">#2250</a>)</p>
+</li>
+<li>
+<p>Aligned the reference documentation across the four languages, and added a lint
+that checks translations against the English pages. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2235">#2235</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2240">#2240</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2245">#2245</a>)</p>
+</li>
+<li>
+<p>Switched benchmarks to run with mitata on plain Node.js. (<a href="https://redirect.github.com/toss/es-toolkit/issues/2202">#2202</a>, <a href="https://redirect.github.com/toss/es-toolkit/issues/2204">#2204</a>)</p>
+</li>
+</ul>
+<p>We sincerely thank <a href="https://github.com/arba-octo"><code>@​arba-octo</code></a>, <a href="https://github.com/Archibald1948"><code>@​Archibald1948</code></a>, <a href="https://github.com/D-Sketon"><code>@​D-Sketon</code></a>, <a href="https://github.com/dayongkr"><code>@​dayongkr</code></a>, <a href="https://github.com/g4lb"><code>@​g4lb</code></a>, <a href="https://github.com/h00ns"><code>@​h00ns</code></a>,
+<a href="https://github.com/itisrmk"><code>@​itisrmk</code></a>, <a href="https://github.com/KooYS"><code>@​KooYS</code></a>, <a href="https://github.com/ljjunh"><code>@​ljjunh</code></a>, <a href="https://github.com/raon0211"><code>@​raon0211</code></a>, and <a href="https://github.com/taham8875"><code>@​taham8875</code></a> for their contributions. We
+appreciate your great efforts!</p>
+<!-- raw HTML omitted -->
+</blockquote>
+<p>... (truncated)</p>
+</details>
+<details>
+<summary>Commits</summary>
+<ul>
+<li><a href="https://github.com/toss/es-toolkit/commit/7a60c332e2f5a69667d8d03661136350f3ed746f"><code>7a60c33</code></a> v1.54.0</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/a5611b0b617b462afad64ef0eef4515c5b56ccdc"><code>a5611b0</code></a> test[compat/debounce]: widen timing margins to fix flaky tests (<a href="https://redirect.github.com/toss/es-toolkit/issues/2257">#2257</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/0c2a18579dc6a0410a05c2192d6b17331a5d237c"><code>0c2a185</code></a> chore[retry]: flatten the nested try/catch (<a href="https://redirect.github.com/toss/es-toolkit/issues/2256">#2256</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/5d0c9e30bbed5868ef3a0bddbf9c651d518e6e46"><code>5d0c9e3</code></a> fix[retry]: stop waiting for the delay when the signal is aborted (<a href="https://redirect.github.com/toss/es-toolkit/issues/2223">#2223</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/f54c00804ee0dbf4c2565bbc50d139edf0f1084f"><code>f54c008</code></a> test: update bundle size snapshots (<a href="https://redirect.github.com/toss/es-toolkit/issues/2255">#2255</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/c2b0ee66362d40759ecc5847a57b646bf7d03004"><code>c2b0ee6</code></a> fix[bind, bindKey, curry, curryRight]: type placeholders to accept <code>_</code> (<a href="https://redirect.github.com/toss/es-toolkit/issues/2254">#2254</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/6b053cf54796b40b0d18525738c6d3e72857e3fa"><code>6b053cf</code></a> fix[curry, curryRight]: preserve this context (<a href="https://redirect.github.com/toss/es-toolkit/issues/2253">#2253</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/799fff4eb9f80268affc816264eaddbb543acfda"><code>799fff4</code></a> fix[bind, bindKey, curry, curryRight]: accept <code>_</code> as the placeholder like lod...</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/294f94fc88714001b3a3fc5966a89ec317b75886"><code>294f94f</code></a> fix(compat/truncate): treat explicit undefined length as 0 (<a href="https://redirect.github.com/toss/es-toolkit/issues/2205">#2205</a>)</li>
+<li><a href="https://github.com/toss/es-toolkit/commit/f85cb30c3a3b249b39afcb5343a15a1f3151f87a"><code>f85cb30</code></a> fix[negate]: preserve this context (<a href="https://redirect.github.com/toss/es-toolkit/issues/2251">#2251</a>)</li>
+<li>Additional commits viewable in <a href="https://github.com/toss/es-toolkit/compare/v1.47.0...v1.54.0">compare view</a></li>
+</ul>
+</details>
+<br />
+
+
+[![Dependabot compatibility score](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=es-toolkit&package-manager=npm_and_yarn&previous-version=1.47.0&new-version=1.54.0)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)
+
+Dependabot will resolve any conflicts with this PR as long as you don't alter it yourself. You can also trigger a rebase manually by commenting `@dependabot rebase`.
+
+[//]: # (dependabot-automerge-start)
+[//]: # (dependabot-automerge-end)
+
+---
+
+<details>
+<summary>Dependabot commands and options</summary>
+<br />
+
+You can trigger Dependabot actions by commenting on this PR:
+- `@dependabot rebase` will rebase this PR
+- `@dependabot recreate` will recreate this PR, overwriting any edits that have been made to it
+- `@dependabot show <dependency name> ignore conditions` will show all of the ignore conditions of the specified dependency
+- `@dependabot ignore this major version` will close this PR and stop Dependabot creating any more for this major version (unless you reopen the PR or upgrade to it yourself)
+- `@dependabot ignore this minor version` will close this PR and stop Dependabot creating any more for this minor version (unless you reopen the PR or upgrade to it yourself)
+- `@dependabot ignore this dependency` will close this PR and stop Dependabot creating any more for this dependency (unless you reopen the PR or upgrade to it yourself)
+You can disable automated security fix PRs for this repo from the [Security Alerts page](https://github.com/stylusnexus/work-plan-toolkit/network/alerts).
+
+</details>
+
 ## 2026.12.20+1c9d156 — 2026-12-20 (#688)
 
 fix(vscode): wait for a project before loading
