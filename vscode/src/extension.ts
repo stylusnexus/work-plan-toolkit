@@ -35,7 +35,7 @@ import { exportCarriesLabels, isLabelQuery, parseSearchQuery, searchIssues } fro
 import { SearchPanel } from "./webview/searchPanel.ts";
 import type { TrackSort } from "./tree.ts";
 import { gateRunner, makeTimedSync, parseSyncResult, syncArgs, syncToast } from "./planSync.ts";
-import { confirmVerdicts, executeWrite } from "./write.ts";
+import { executeWrite, restoreProblem, writePlanBatch } from "./write.ts";
 import type { ConfirmPrompt, WriteOutcome } from "./write.ts";
 import { resolveContainedFile } from "./pathSafety.ts";
 
@@ -3714,10 +3714,23 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand(
       "workPlan.plans.unacknowledge",
-      (n?: { kind?: string; repoKey?: string; doc?: { rel?: string } }) =>
-        n?.kind === "doc" && n.repoKey && n.doc?.rel
-          ? setAck(n.repoKey, n.doc.rel, false)
-          : undefined,
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
+        const targets = selectedDocNodes(selected, () => true)
+          .filter((t) => ackedPlans.has(ackKey(t.repoKey, t.rel)));
+        if (targets.length > 1) {
+          for (const t of targets) { ackedPlans.delete(ackKey(t.repoKey, t.rel)); }
+          await context.workspaceState.update(ACK_KEY, [...ackedPlans]);
+          plansProvider.rerender();
+          vscode.window.showInformationMessage(`Work Plan: un-acknowledged ${targets.length} plan(s).`);
+          return;
+        }
+        if (n?.kind === "doc" && n.repoKey && n.doc?.rel) {
+          await setAck(n.repoKey, n.doc.rel, false);
+        }
+      },
     ),
     vscode.commands.registerCommand("workPlan.plans.toggleAcknowledged", () => {
       showAcked = !showAcked;
@@ -3737,6 +3750,43 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       "Write frontmatter",
     );
     return choice === "Write frontmatter";
+  };
+
+  // One plan action on several selected docs: one confirm that lists the files,
+  // one refresh per affected repo, and a summary that names the first failure.
+  const runPlanBatch = async (
+    targets: { repoKey: string; rel: string }[],
+    opts: {
+      title: string; note: string; button: string; progress: string; done: string;
+      action: Parameters<typeof writePlanBatch>[2];
+      problem?: (stdout: string) => string | null;
+    },
+  ): Promise<void> => {
+    const names = targets.slice(0, 10).map((t) => t.rel.split("/").pop());
+    const more = targets.length > 10 ? `\n… and ${targets.length - 10} more` : "";
+    const ok = await vscode.window.showWarningMessage(
+      opts.title,
+      { modal: true, detail: `${names.join("\n")}${more}\n\n${opts.note}` },
+      opts.button);
+    if (ok !== opts.button) return;
+    const result = await withWriteProgress(
+      `Work Plan: ${opts.progress}…`,
+      () => writePlanBatch(runner, targets, opts.action, confirmPublicWrite, opts.problem),
+    );
+    for (const key of new Set(targets.map((t) => t.repoKey))) {
+      plansProvider.refresh(key);
+    }
+    const declined = result.declined.length
+      ? `, skipped ${result.declined.length} (kept private)`
+      : "";
+    const summary = `Work Plan: ${opts.done.replace("{n}", String(result.written.length))}${declined}`;
+    if (result.failed.length) {
+      const first = result.failed[0];
+      vscode.window.showErrorMessage(
+        `${summary}, ${result.failed.length} failed. First failure: ${first.rel} — ${first.message}`);
+    } else {
+      vscode.window.showInformationMessage(`${summary}.`);
+    }
   };
 
   context.subscriptions.push(
@@ -3772,37 +3822,17 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         );
         if (!pick) return;
         if (isBatch) {
-          const names = targets.slice(0, 10).map((t) => t.rel.split("/").pop());
-          const more = targets.length > 10 ? `\n… and ${targets.length - 10} more` : "";
           const kept = alreadyConfirmed
-            ? `\n\n${alreadyConfirmed} selected plan(s) already have a confirmed verdict and will not change.`
+            ? `${alreadyConfirmed} selected plan(s) already have a confirmed verdict and will not change.\n\n`
             : "";
-          const ok = await vscode.window.showWarningMessage(
-            `Confirm ${targets.length} selected plans as ${pick.verdict}?`,
-            {
-              modal: true,
-              detail: `${names.join("\n")}${more}${kept}\n\nWrites verdict_override: ${pick.verdict} to each doc's YAML frontmatter only.`,
-            },
-            "Write frontmatter");
-          if (ok !== "Write frontmatter") return;
-          const result = await withWriteProgress(
-            `Work Plan: confirming ${targets.length} plans as ${pick.verdict}…`,
-            () => confirmVerdicts(runner, targets, pick.verdict, confirmPublicWrite),
-          );
-          for (const key of new Set(targets.map((t) => t.repoKey))) {
-            plansProvider.refresh(key);
-          }
-          const declined = result.declined.length
-            ? `, skipped ${result.declined.length} (kept private)`
-            : "";
-          const summary = `Work Plan: confirmed ${result.written.length} plan(s) as ${pick.verdict}${declined}`;
-          if (result.failed.length) {
-            const first = result.failed[0];
-            vscode.window.showErrorMessage(
-              `${summary}, ${result.failed.length} failed. First failure: ${first.rel} — ${first.message}`);
-          } else {
-            vscode.window.showInformationMessage(`${summary}.`);
-          }
+          await runPlanBatch(targets, {
+            title: `Confirm ${targets.length} selected plans as ${pick.verdict}?`,
+            note: `${kept}Writes verdict_override: ${pick.verdict} to each doc's YAML frontmatter only.`,
+            button: "Write frontmatter",
+            progress: `confirming ${targets.length} plans as ${pick.verdict}`,
+            done: `confirmed {n} plan(s) as ${pick.verdict}`,
+            action: (t) => ({ kind: "planConfirm", repoKey: t.repoKey, rel: t.rel, verdict: pick.verdict }),
+          });
           return;
         }
         if (!(await confirmFrontmatterWrite(rel, `Write verdict_override: ${pick.verdict} into the frontmatter of`))) {
@@ -3833,7 +3863,21 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand(
       "workPlan.plans.clearConfirmation",
-      async (n?: { kind?: string; repoKey?: string; doc?: { rel?: string } }) => {
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
+        const targets = selectedDocNodes(selected, (doc) => !!doc.override);
+        if (targets.length > 1) {
+          return runPlanBatch(targets, {
+            title: `Clear the confirmed verdict on ${targets.length} selected plans?`,
+            note: "Removes verdict_override from each doc's YAML frontmatter only.",
+            button: "Write frontmatter",
+            progress: `clearing confirmation on ${targets.length} plans`,
+            done: "cleared confirmation on {n} plan(s)",
+            action: (t) => ({ kind: "planConfirmClear", repoKey: t.repoKey, rel: t.rel }),
+          });
+        }
         if (n?.kind !== "doc" || !n.repoKey || !n.doc?.rel) return;
         const { repoKey } = n;
         const rel = n.doc.rel;
@@ -3948,7 +3992,21 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand(
       "workPlan.plans.clearDocAck",
-      async (n?: { kind?: string; repoKey?: string; doc?: { rel?: string } }) => {
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
+        const targets = selectedDocNodes(selected, (doc) => doc.acknowledged === true);
+        if (targets.length > 1) {
+          return runPlanBatch(targets, {
+            title: `Clear the saved acknowledgment on ${targets.length} selected plans?`,
+            note: "Removes acknowledged from each doc's YAML frontmatter only.",
+            button: "Write frontmatter",
+            progress: `clearing saved acknowledgment on ${targets.length} plans`,
+            done: "cleared saved acknowledgment on {n} plan(s)",
+            action: (t) => ({ kind: "planAckClear", repoKey: t.repoKey, rel: t.rel }),
+          });
+        }
         if (n?.kind !== "doc" || !n.repoKey || !n.doc?.rel) return;
         const { repoKey } = n;
         const rel = n.doc.rel;
@@ -4060,7 +4118,21 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ),
     vscode.commands.registerCommand(
       "workPlan.plans.clearBaseline",
-      async (n?: { kind?: string; repoKey?: string; doc?: { rel?: string } }) => {
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
+        const targets = selectedDocNodes(selected, (doc) => !!doc.verdict_baseline);
+        if (targets.length > 1) {
+          return runPlanBatch(targets, {
+            title: `Clear the baseline on ${targets.length} selected plans?`,
+            note: "Removes verdict_baseline from each doc's YAML frontmatter only.",
+            button: "Write frontmatter",
+            progress: `clearing baseline on ${targets.length} plans`,
+            done: "cleared baseline on {n} plan(s)",
+            action: (t) => ({ kind: "planBaselineClear", repoKey: t.repoKey, rel: t.rel }),
+          });
+        }
         if (n?.kind !== "doc" || !n.repoKey || !n.doc?.rel) return;
         const { repoKey } = n;
         const rel = n.doc.rel;
@@ -4089,10 +4161,26 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ),
     // workPlan.plans.unarchive — restore an archived plan doc back to the live
     // set (#388): the inverse of plans.archive, on a node inside the 📦 Archived
-    // folder. Single-doc (no batch); confirm modal names source → destination.
+    // folder. For one doc the confirm modal names source → destination; a
+    // multi-selection gets one confirm for the set.
     vscode.commands.registerCommand(
       "workPlan.plans.unarchive",
-      async (n?: { kind?: string; repoKey?: string; doc?: PlanDoc }) => {
+      async (
+        n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
+        selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
+      ) => {
+        const targets = selectedDocNodes(selected, (doc) => doc.archived === true);
+        if (targets.length > 1) {
+          return runPlanBatch(targets, {
+            title: `Restore ${targets.length} selected plans to live?`,
+            note: "Each moves back out of its repo's archive folder. A plan stays archived if a live doc with its name already exists.",
+            button: "Restore",
+            progress: `restoring ${targets.length} plans`,
+            done: "restored {n} plan(s)",
+            action: (t) => ({ kind: "planUnarchive", repoKey: t.repoKey, rel: t.rel }),
+            problem: restoreProblem,
+          });
+        }
         if (n?.kind !== "doc" || !n.repoKey || !n.doc?.rel || !n.doc.archived) { return; }
         const repoKey = n.repoKey;
         const rel = n.doc.rel;
