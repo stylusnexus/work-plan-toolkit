@@ -81,6 +81,46 @@ class PlanBaselineTest(unittest.TestCase):
             self.assertEqual(rc, 1)
             self.assertIn("not a file inside", err)
 
+    def _assert_refused(self, doc_text, reason, **kw):
+        with tempfile.TemporaryDirectory() as d:
+            root = self._repo(d, doc_text=doc_text)
+            rc, out, err = self._drive(root, ["--repo=k", "--", REL], **kw)
+            self.assertEqual(rc, 1)
+            self.assertIn(reason, err)
+            self.assertIn("plan-confirm", err)
+            self.assertEqual(out, "")
+            self.assertEqual((root / REL).read_text(), doc_text)
+
+    def test_refuses_plan_that_lists_no_files(self):
+        self._assert_refused("# Plan\n\nProse only.\n", "lists no files")
+
+    def test_refuses_plan_whose_files_are_outside_the_repo(self):
+        self._assert_refused(
+            "# Plan\n\n**Files:**\n- Create: `../other/a.ts`\n- Create: `../other/b.ts`\n",
+            "outside this repo")
+
+    def test_refuses_before_asking_about_a_public_repo(self):
+        self._assert_refused("# Plan\n\nProse only.\n", "lists no files",
+                             slug="org/pub", vis="PUBLIC")
+
+    def test_refuses_plan_with_a_confirmed_verdict(self):
+        for body in (BODY, "# Plan\n\nProse only.\n"):
+            with tempfile.TemporaryDirectory() as d:
+                text = f"---\nverdict_override: shipped\n---\n{body}"
+                root = self._repo(d, doc_text=text)
+                rc, out, err = self._drive(root, ["--repo=k", "--", REL])
+                self.assertEqual(rc, 1)
+                self.assertIn("confirmed verdict", err)
+                self.assertEqual((root / REL).read_text(), text)
+
+    def test_clear_still_removes_an_old_ignored_baseline(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self._repo(d, doc_text="---\nverdict_baseline: manifest-less\n---\n# Plan\n")
+            rc, out, err = self._drive(root, ["--repo=k", "--clear", "--", REL])
+            self.assertEqual(rc, 0, err)
+            meta, _ = frontmatter.parse_file(root / REL)
+            self.assertNotIn("verdict_baseline", meta)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -32,6 +32,8 @@ _ORDER = ["shipped", "partial", "dead", "foreign", "manifest-less"]
 # YAML frontmatter, so the mechanical heuristic (file score + checkbox %) stops
 # second-guessing it — and the "shipped but boxes unchecked" lie-gap goes quiet.
 _OVERRIDE_VERDICTS = {"shipped", "partial", "dead"}
+# The verdicts a drift baseline can hold. plan-baseline refuses any other.
+WATCHABLE_VERDICTS = _OVERRIDE_VERDICTS
 _OVERRIDE_GLYPH = {"shipped": "✅", "partial": "🟡", "dead": "💀"}
 
 
@@ -60,7 +62,7 @@ def _read_fm_signals(path) -> tuple:
     acknowledged = bool(meta.get("acknowledged"))
     bval = meta.get("verdict_baseline")
     baseline = (bval.strip().lower()
-                if isinstance(bval, str) and bval.strip().lower() in _OVERRIDE_VERDICTS
+                if isinstance(bval, str) and bval.strip().lower() in WATCHABLE_VERDICTS
                 else None)
     return (override, acknowledged, baseline)
 

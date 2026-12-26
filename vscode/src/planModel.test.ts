@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { isStalledForDisplay, planBucket, planDescription, ackKey, unregisteredTrackRepos,
-         BUCKET_META, BUCKET_RANK, LEGEND, isArchivable, archivableSelection, selectedDocNodes } from "./planModel.ts";
+         BUCKET_META, BUCKET_RANK, LEGEND, isArchivable, archivableSelection, selectedDocNodes, canBaseline } from "./planModel.ts";
 import type { PlanBucket } from "./planModel.ts";
 import type { Export, PlanDoc, Track } from "./model.ts";
 
@@ -389,4 +389,16 @@ describe("undo menu rules (#691, #692)", () => {
       }
     });
   }
+});
+
+describe("canBaseline (#695)", () => {
+  test("only plans with a verdict that can change later", () => {
+    for (const verdict of ["shipped", "partial", "dead"] as const) {
+      assert.equal(canBaseline(archDoc({ verdict })), true);
+    }
+    for (const verdict of ["manifest-less", "foreign"] as const) {
+      assert.equal(canBaseline(archDoc({ verdict })), false);
+    }
+    assert.equal(canBaseline(archDoc({ verdict: "shipped", override: "shipped" })), false);
+  });
 });
