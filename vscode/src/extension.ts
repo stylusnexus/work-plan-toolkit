@@ -3794,7 +3794,8 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       "workPlan.plans.confirmVerdict",
       // Same (clickedNode, fullSelection[]) shape as archive. One verdict is
       // picked for the whole selection. Docs that already carry a human verdict
-      // are left out, so a batch never overwrites an earlier decision.
+      // are left out. The tree can be stale (a verdict set in a terminal or an
+      // editor fires no git event), so the repos are scanned again first.
       async (
         n?: { kind?: string; repoKey?: string; doc?: PlanDoc },
         selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
@@ -3804,9 +3805,8 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         const rel = n.doc.rel;
         const filename = rel.split("/").pop() ?? rel;
         const nodes = Array.isArray(selected) && selected.length > 1 ? selected : [n];
-        const targets = selectedDocNodes(nodes, (doc) => !doc.override);
-        const alreadyConfirmed = selectedDocNodes(nodes, (doc) => !!doc.override).length;
-        const isBatch = targets.length > 1;
+        const picked = selectedDocNodes(nodes, () => true);
+        const isBatch = picked.length > 1;
         const pick = await vscode.window.showQuickPick(
           [
             { label: "$(pass-filled) Shipped", verdict: "shipped" as const, description: "Done — the banner is correct" },
@@ -3814,7 +3814,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
             { label: "$(circle-slash) Dead", verdict: "dead" as const, description: "Abandoned" },
           ],
           {
-            title: `Confirm verdict for ${isBatch ? `${targets.length} selected plans` : filename}`,
+            title: `Confirm verdict for ${isBatch ? `${picked.length} selected plans` : filename}`,
             placeHolder: isBatch
               ? "Pick one verdict to write into every selected doc's frontmatter"
               : "Pick the verdict to write into the doc's frontmatter",
@@ -3822,14 +3822,34 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         );
         if (!pick) return;
         if (isBatch) {
+          try {
+            await withWriteProgress("Work Plan: checking the selected plans…", () =>
+              Promise.all([...new Set(picked.map((t) => t.repoKey))].map((key) => plansProvider.rescan(key))));
+          } catch (err: unknown) {
+            vscode.window.showErrorMessage(
+              `Work Plan: nothing confirmed. The plans could not be checked — ${err instanceof Error ? err.message : String(err)}`);
+            return;
+          }
+          const fresh = picked.flatMap((t) => {
+            const doc = plansProvider.cachedDocs(t.repoKey)?.find((d) => d.rel === t.rel);
+            return doc ? [{ ...t, doc }] : [];
+          });
+          const targets = fresh.filter((t) => !t.doc.override);
+          const alreadyConfirmed = fresh.length - targets.length;
+          if (targets.length === 0) {
+            vscode.window.showInformationMessage(
+              "Work Plan: nothing to confirm. The selected plans already have a confirmed verdict or no longer exist.");
+            return;
+          }
+          const count = `${targets.length} selected plan${targets.length === 1 ? "" : "s"}`;
           const kept = alreadyConfirmed
             ? `${alreadyConfirmed} selected plan(s) already have a confirmed verdict and will not change.\n\n`
             : "";
           await runPlanBatch(targets, {
-            title: `Confirm ${targets.length} selected plans as ${pick.verdict}?`,
+            title: `Confirm ${count} as ${pick.verdict}?`,
             note: `${kept}Writes verdict_override: ${pick.verdict} to each doc's YAML frontmatter only.`,
             button: "Write frontmatter",
-            progress: `confirming ${targets.length} plans as ${pick.verdict}`,
+            progress: `confirming ${count} as ${pick.verdict}`,
             done: `confirmed {n} plan(s) as ${pick.verdict}`,
             action: (t) => ({ kind: "planConfirm", repoKey: t.repoKey, rel: t.rel, verdict: pick.verdict }),
           });
@@ -4053,7 +4073,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
           return;
         }
 
-        if (targets.length <= 1) {
+        if (targets.length <= 1 && unwatchable === 0) {
           // Single-doc path — use clicked node (original behaviour).
           const sn = targets.length === 1
             ? { kind: "doc" as const, repoKey: targets[0].repoKey, doc: targets[0].doc }
@@ -4089,10 +4109,10 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
           ? `${unwatchable} selected plan(s) will be skipped: they list no files in this repo or already have a confirmed verdict.\n\n`
           : "";
         await runPlanBatch(targets, {
-          title: `Stamp baseline on ${targets.length} selected plans?`,
+          title: `Stamp baseline on ${targets.length} selected plan${targets.length === 1 ? "" : "s"}?`,
           note: `${left}Writes verdict_baseline to each doc's YAML frontmatter only.`,
           button: "Write frontmatter",
-          progress: `stamping baseline on ${targets.length} plans`,
+          progress: `stamping baseline on ${targets.length} plan${targets.length === 1 ? "" : "s"}`,
           done: "stamped baseline on {n} plan(s)",
           action: (t) => ({ kind: "planBaseline", repoKey: t.repoKey, rel: t.rel }),
         });
@@ -4429,8 +4449,16 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     }),
     vscode.commands.registerCommand(
       "workPlan.plans.refreshRepo",
-      (n?: { kind?: string; repoKey?: string }) => {
-        if (n?.kind === "repo" && n.repoKey) plansProvider.refresh(n.repoKey);
+      async (n?: { kind?: string; repoKey?: string }) => {
+        if (n?.kind !== "repo" || !n.repoKey) return;
+        const { repoKey } = n;
+        try {
+          await vscode.window.withProgress(
+            { location: { viewId: "workPlan.plans" } }, () => plansProvider.rescan(repoKey));
+        } catch {
+          // Drop the old scan, so expanding the repo shows why it failed.
+          plansProvider.refresh(repoKey);
+        }
       },
     ),
   );
