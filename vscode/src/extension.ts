@@ -20,7 +20,7 @@ import { PlansProvider } from "./plansTree.ts";
 import { PrProvider } from "./prTree.ts";
 import type { PrNode } from "./prTree.ts";
 import { PrStore, prPausedNote, prUrl } from "./prModel.ts";
-import { ackKey, unregisteredTrackRepos, LEGEND, archivableSelection, selectedDocNodes, isStalledForDisplay } from "./planModel.ts";
+import { ackKey, unregisteredTrackRepos, LEGEND, archivableSelection, selectedDocNodes, isStalledForDisplay, canBaseline } from "./planModel.ts";
 import type { Lens, TrackNode, UntrackedIssueNode, UntrackedGroupNode, RepoNode, SuggestedIssueNode, SuggestedGroupNode } from "./tree.ts";
 import type { Track, Issue, PlanDoc } from "./model.ts";
 import { trackedIssueNumbers, collectMilestones, trackKey, trackRepoQualifier } from "./model.ts";
@@ -4043,12 +4043,15 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         selected?: Array<{ kind?: string; repoKey?: string; doc?: PlanDoc }>,
       ) => {
         // Mirrors archive's (clickedNode, fullSelection[]) shape (#396).
-        // Predicate matches the menu when-clause (viewItem =~ /^workPlanPlan-/):
-        // baseline applies to ANY plan doc, and re-stamping a confirmed/acked plan
-        // is allowed (the single-doc path stamps any clicked node). So the batch
-        // must not silently drop override/acked docs — any doc node is eligible.
+        // Plans a baseline cannot watch are left out (#695), and the user is told.
         const nodes = Array.isArray(selected) && selected.length > 1 ? selected : (n ? [n] : []);
-        const targets = selectedDocNodes(nodes, () => true);
+        const targets = selectedDocNodes(nodes, canBaseline);
+        const unwatchable = selectedDocNodes(nodes, (doc) => !canBaseline(doc)).length;
+        if (targets.length === 0 && unwatchable > 0) {
+          vscode.window.showInformationMessage(
+            "Work Plan: no baseline stamped. A baseline can only watch a plan that lists files in this repo and has no confirmed verdict.");
+          return;
+        }
 
         if (targets.length <= 1) {
           // Single-doc path — use clicked node (original behaviour).
@@ -4082,38 +4085,17 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
           return;
         }
 
-        // Batch (#396): N selected eligible docs → one set-level confirm, stamp each,
-        // one refresh per affected repo, summary toast.
-        const names = targets.slice(0, 3).map((t) => t.rel.split("/").pop());
-        const more = targets.length > 3 ? `, … and ${targets.length - 3} more` : "";
-        const ok = await vscode.window.showWarningMessage(
-          `Stamp baseline on ${targets.length} selected plan(s)?`,
-          { modal: true, detail: `${names.join(", ")}${more}\n\nWrites verdict_baseline to each doc's YAML frontmatter only.` },
-          "Write frontmatter");
-        if (ok !== "Write frontmatter") { return; }
-        let written = 0;
-        let skipped = 0;
-        try {
-          await withWriteProgress(`Work Plan: stamping baseline on ${targets.length} plan(s)…`, async () => {
-            for (const t of targets) {
-              const outcome = await executeWrite(runner, { kind: "planBaseline", repoKey: t.repoKey, rel: t.rel }, confirmPublicWrite);
-              if (outcome.status === "written") { written++; } else { skipped++; }
-            }
-          });
-        } catch (err: unknown) {
-          const msg = err instanceof CliError
-            ? `Work Plan: ${err.message}`
-            : `Work Plan: stamp baseline failed — ${String(err)}`;
-          vscode.window.showErrorMessage(msg);
-          return;
-        }
-        for (const repoKey of new Set(targets.map((t) => t.repoKey))) {
-          plansProvider.refresh(repoKey);
-        }
-        vscode.window.showInformationMessage(
-          skipped
-            ? `Work Plan: stamped baseline on ${written}, skipped ${skipped} (kept private).`
-            : `Work Plan: stamped baseline on ${written} plan(s).`);
+        const left = unwatchable
+          ? `${unwatchable} selected plan(s) will be skipped: they list no files in this repo or already have a confirmed verdict.\n\n`
+          : "";
+        await runPlanBatch(targets, {
+          title: `Stamp baseline on ${targets.length} selected plans?`,
+          note: `${left}Writes verdict_baseline to each doc's YAML frontmatter only.`,
+          button: "Write frontmatter",
+          progress: `stamping baseline on ${targets.length} plans`,
+          done: "stamped baseline on {n} plan(s)",
+          action: (t) => ({ kind: "planBaseline", repoKey: t.repoKey, rel: t.rel }),
+        });
       },
     ),
     vscode.commands.registerCommand(
