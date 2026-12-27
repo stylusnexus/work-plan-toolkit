@@ -964,13 +964,13 @@ describe("actionToArgs — planConfirm", () => {
   test("set verdict → plan-confirm --repo --verdict, rel after --", () => {
     const action: WriteAction = {
       kind: "planConfirm",
-      repoKey: "critforge",
+      repoKey: "myproject",
       rel: "docs/superpowers/plans/p.md",
       verdict: "shipped",
     };
     assert.deepEqual(actionToArgs(action), [
       "plan-confirm",
-      "--repo=critforge",
+      "--repo=myproject",
       "--verdict=shipped",
       "--",
       "docs/superpowers/plans/p.md",
@@ -980,12 +980,12 @@ describe("actionToArgs — planConfirm", () => {
   test("clear → plan-confirm --repo --clear, rel after --", () => {
     const action: WriteAction = {
       kind: "planConfirmClear",
-      repoKey: "critforge",
+      repoKey: "myproject",
       rel: "docs/superpowers/plans/p.md",
     };
     assert.deepEqual(actionToArgs(action), [
       "plan-confirm",
-      "--repo=critforge",
+      "--repo=myproject",
       "--clear",
       "--",
       "docs/superpowers/plans/p.md",
@@ -995,7 +995,7 @@ describe("actionToArgs — planConfirm", () => {
   test("inherits the public-repo confirm-token flow (token lands before --)", async () => {
     const action: WriteAction = {
       kind: "planConfirm",
-      repoKey: "critforge",
+      repoKey: "myproject",
       rel: "docs/superpowers/plans/p.md",
       verdict: "shipped",
     };
@@ -1013,7 +1013,7 @@ describe("actionToArgs — planConfirm", () => {
     // Second call carries --confirm=<token> as a flag BEFORE the -- separator.
     assert.deepEqual(calls[1], [
       "plan-confirm",
-      "--repo=critforge",
+      "--repo=myproject",
       "--verdict=shipped",
       "--confirm=tok123",
       "--",
@@ -1029,15 +1029,15 @@ describe("actionToArgs — planConfirm", () => {
 describe("actionToArgs — planAck", () => {
   test("ack → plan-ack --repo, rel after --", () => {
     assert.deepEqual(
-      actionToArgs({ kind: "planAck", repoKey: "critforge", rel: "docs/plans/p.md" }),
-      ["plan-ack", "--repo=critforge", "--", "docs/plans/p.md"],
+      actionToArgs({ kind: "planAck", repoKey: "myproject", rel: "docs/plans/p.md" }),
+      ["plan-ack", "--repo=myproject", "--", "docs/plans/p.md"],
     );
   });
 
   test("clear → plan-ack --repo --clear, rel after --", () => {
     assert.deepEqual(
-      actionToArgs({ kind: "planAckClear", repoKey: "critforge", rel: "docs/plans/p.md" }),
-      ["plan-ack", "--repo=critforge", "--clear", "--", "docs/plans/p.md"],
+      actionToArgs({ kind: "planAckClear", repoKey: "myproject", rel: "docs/plans/p.md" }),
+      ["plan-ack", "--repo=myproject", "--clear", "--", "docs/plans/p.md"],
     );
   });
 

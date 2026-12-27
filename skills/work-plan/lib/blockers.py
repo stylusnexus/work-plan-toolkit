@@ -1,7 +1,7 @@
 """Track blocker normalization — the Python sibling of the viewer's blockerIssue().
 
 A `blockers:` frontmatter entry is usually an issue number, but it may also be a
-free-text note (e.g. "gated on the cost go/no-go verdict, needs #5548 telemetry").
+free-text note (e.g. "gated on the load-test result, needs #5548 metrics").
 Consumers that render a blocker with a leading `#` must funnel it through
 `blocker_display` first, or a prose blocker prints as `#<sentence>`; the next-up
 gate must funnel it through `blocker_issue`, or a string-form ref ("5550") never

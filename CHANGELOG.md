@@ -976,7 +976,7 @@ fix: free-text track blockers (graph bomb + brief relay)
 
 Ships the free-text-blocker fix to production (VS Code extension **0.17.1** + CLI).
 
-A `blockers:` frontmatter entry can be a free-text note, not just an issue number (surfaced on the CritForge `gpt-5-4-upgrades` track). `Track.blockers` was typed `number[]`, so consumers spliced the raw string into numeric positions.
+A `blockers:` frontmatter entry can be a free-text note, not just an issue number. `Track.blockers` was typed `number[]`, so consumers spliced the raw string into numeric positions.
 
 ### Fixed
 - **VS Code dependency graph** — a prose blocker was spliced into a Mermaid node id (`i_<prose>`) → "Syntax error in text" across the whole graph pane. Free-text blockers now drop from graph edges (the track still shows ⛔ blocked); pure-`#N`/numeric blockers still draw edges.
@@ -1000,7 +1000,7 @@ perf(plan-status)+feat(viewer): batch git calls + multi-select archive
 Combined deploy: a perf hotfix for the Plans-view hang + multi-select batch archive.
 
 ### Changes
-- **perf(plan-status): batch per-doc/per-path git calls (#391/#392)** — `plan-status` spawned ~1,800 `git` subprocesses on CritForge (one per doc + one per `Modify:` path) ≈ 40s, hanging the VS Code Plans view. Now one chunked `git log --name-only` walk (`paths_last_commit_dates`) serves the doc date, `committed_since`, and the staleness clock. **~40s → ~14s.** Verdicts unchanged; off-tree pathspecs filtered; back-compat fallback for direct callers.
+- **perf(plan-status): batch per-doc/per-path git calls (#391/#392)** — `plan-status` spawned ~1,800 `git` subprocesses on a large repo (one per doc + one per `Modify:` path) ≈ 40s, hanging the VS Code Plans view. Now one chunked `git log --name-only` walk (`paths_last_commit_dates`) serves the doc date, `committed_since`, and the staleness clock. **~40s → ~14s.** Verdicts unchanged; off-tree pathspecs filtered; back-compat fallback for direct callers.
 - **feat(viewer): multi-select batch archive (#393/#394)** — `canSelectMany` on the Plans tree; right-click a multi-selection → **Archive Plan…** archives every archivable (shipped/unverified) doc behind one confirm, one refresh per repo, summary toast. Single-select unchanged. New `archivableSelection()` helper.
 
 ### Versions
@@ -1292,7 +1292,7 @@ Detail-panel + search issue-number links now carry a real `https://github.com/<r
 
 fix(git_state): batch hot-branch detection — fixes multi-minute VS Code reload hang (#271)
 
-Emergency perf hotfix. The 2026.06.14 deploy's #271 hot-branch detection made `hot_issue_numbers` O(branches) in git subprocesses, called once per track. On the CritForge clone (261 feat/fix branches × ~25 tracks sharing it) `export --json` took ~16 minutes — hanging every VS Code reload (the viewer runs export on activation).
+Emergency perf hotfix. The 2026.06.14 deploy's #271 hot-branch detection made `hot_issue_numbers` O(branches) in git subprocesses, called once per track. On a large clone (hundreds of feat/fix branches, many tracks sharing it) `export --json` took ~16 minutes — hanging every VS Code reload (the viewer runs export on activation).
 
 Fix: one `git for-each-ref` (tip commit times) + in-memory recency filter, plus a per-clone process memo. **39.7s → 0.33s** per call; **full export 2–3 min → 12s**. Same results.
 
@@ -1300,7 +1300,7 @@ CLI change → **npm republish** (`2026.6.14` already taken today → `version_s
 
 ### Test plan
 - [x] dev CI green on the fix merge; full suite 1016 OK
-- [x] Verified live against the 261-branch CritForge clone
+- [x] Verified live against a clone with hundreds of branches
 
 ## 2026.06.14+ce7d3fc — 2026-06-14 (#321)
 

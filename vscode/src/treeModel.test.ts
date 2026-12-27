@@ -176,7 +176,7 @@ describe("trackHint", () => {
   });
 
   test("a free-text-only blocker → bare '⛔ blocked' (no prose in the label)", () => {
-    const track = makeTrack({ blockers: ["gated on the cost go/no-go verdict"], next_up: [200] });
+    const track = makeTrack({ blockers: ["gated on the load-test result"], next_up: [200] });
     assert.equal(trackHint(track), "⛔ blocked");
   });
 
