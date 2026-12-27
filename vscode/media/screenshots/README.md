@@ -7,7 +7,7 @@ your dark theme is great, crop tight to the relevant UI.
 | Filename | What to capture |
 |---|---|
 | `sidebar-tree.png` | The **Work Plan sidebar** — repos → tracks, status dots, open counts, the ⚠ badge on the public repo. Use example data, never real private repo names. |
-| `dependency-graph.png` | The **Mermaid dependency/flow graph + detail panel** — click a track so it's highlighted, with the issue table/blockers/next-up visible. |
+| `dependency-graph.png` | The **Mermaid dependency/flow graph + detail panel** — click a track so it's highlighted, with the issue table/blockers/next-up visible. Example data (`example-org/sample-app`): tracks `project-dashboard`, `project-data`, `release-checklist`. The site copy and `site/assets/og-image.png` show the same view. |
 | `full-map.png` | The selected repository's Full Map and issue table, using example tracks and issues. |
 | `critical-path-copy.png` | An issue selected in Critical Path, with its trace and the Format and Copy controls. |
 | `critical-path-formats.png` | The Format dropdown showing the three clipboard formats. |

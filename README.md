@@ -200,7 +200,7 @@ $ /work-plan plan-status --repo=myproject
 lie-gap (shipped but <25% boxes checked): 134
 
 ## ✅ shipped (140)
-  docs/plans/2026-03-16-idea-mode-ui.md
+  docs/plans/2026-03-16-project-summary-ui.md
       9/9 declared files present (boxes stale)
   ...
 ## 🟡 partial (20)
