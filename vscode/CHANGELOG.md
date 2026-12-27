@@ -6,6 +6,17 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.28.1] - 2026-12-27
+
+### Fixed
+
+- **Sync Shared Plan** appears only on repos with a separate plan branch. It
+  always failed on repos that keep the shared plan in their normal checkout.
+  This needs an updated CLI. With an older CLI the item stays visible.
+- With an updated CLI, **Publish to Team** on such a repo says how to share the
+  track by hand. It no longer suggests `plan-branch init`, which can point the
+  Tracks view at a new, empty branch.
+
 ## [0.28.0] - 2026-12-26
 
 ### Added

@@ -299,8 +299,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.28.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.28.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.28.1** — **Sync Shared Plan appears only where it works.** Repos that keep the shared plan in their normal checkout no longer show it, and messages there no longer suggest `plan-branch init`. Update the CLI to get both changes.
 - **v0.28.0** — **Act on several plans at once.** Select plans and confirm one verdict for all of them, or undo confirmations, baselines, acknowledgments and archiving together. Right-click a repo in Plans and choose **Refresh Plans** to rescan that repo. Stamp Baseline skips plans it cannot watch. Update the CLI so `plan-baseline` refuses them too.
 - **v0.27.1** — **Work Plan waits for a project folder.** Empty windows show an open-folder prompt. With automatic repo focus on, Tracks waits for the first lookup before showing repository rows. The feature guide includes new screenshots and Critical Path copy examples.
 - **v0.27.0** — **Repo focus applies at once, and one repo can be refreshed.** Right-click a repo under Pull Requests and choose **Refresh PRs**. With a repo focus on, both views show only that repo straight away, except on the first start in a workspace. Dependency security updates, including DOMPurify in the graph.
