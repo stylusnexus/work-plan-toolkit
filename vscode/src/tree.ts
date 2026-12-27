@@ -793,7 +793,7 @@ export class WorkPlanTreeProvider
     item.description = node.fetchFailed
       ? `${repoDescription(node)} · ⚠ GitHub fetch failed`
       : repoDescription(node);
-    item.contextValue = "workPlanRepo";
+    item.contextValue = node.hasPlanBranch ? "workPlanRepo planBranch" : "workPlanRepo";
     item.iconPath = new vscode.ThemeIcon("repo");
     if (node.fetchFailed) {
       item.tooltip =
@@ -903,6 +903,7 @@ export class WorkPlanTreeProvider
         tierDuplicates: [],
         folder: node.folder,
         hasLocal: false,
+        hasPlanBranch: false,
         fetchFailed: false,
       }
     );

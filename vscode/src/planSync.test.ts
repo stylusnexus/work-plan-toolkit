@@ -37,6 +37,8 @@ describe("planSync", () => {
     assert.equal(t({ state: "diverged", message: "run git rebase" }).level, "warning");
     assert.equal(t({ state: "offline", message: "Could not reach origin." }).level, "warning");
     assert.equal(t({ state: "missing", message: "Run init." }).level, "error");
+    const none = t({ state: "unconfigured", message: "Use git pull." });
+    assert.deepEqual(none, { level: "info", text: "Work Plan: Use git pull." });
   });
 
   it("an older CLI gets an update prompt", () => {
