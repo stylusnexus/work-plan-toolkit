@@ -593,6 +593,31 @@ export function shouldExpandRepos(repoCount: number, expandSetting: boolean): bo
 }
 
 /**
+ * What "Publish to Team" says on a repo with no separate plan branch, where the
+ * CLI cannot publish (#703). `planDir` is the checkout's `.work-plan` folder, or
+ * null when the repo has no shared plan yet. Pure.
+ */
+export function noPlanBranchPublishCopy(
+  track: string,
+  trackPath: string | null,
+  repo: string,
+  repoKey: string,
+  planDir: string | null,
+): { title: string; detail: string } {
+  return {
+    title: `Work Plan can't publish “${track}” for you`,
+    detail: planDir === null
+      ? `“${repo}” has no shared plan yet. To set one up, run:\n\n` +
+        `work-plan plan-branch init ${repoKey}\n\nNothing was changed.`
+      : `“${repo}” keeps its shared plan in its normal checkout, not on a separate plan branch.\n\n` +
+        `To share the track, move this file:\n${trackPath ?? `${track}.md`}\n\n` +
+        `into this folder:\n${planDir}\n\n` +
+        "Then commit and push it like any other file. Anyone who can read the repo " +
+        "will be able to read it.\n\nNothing was changed.",
+  };
+}
+
+/**
  * Copy for the "Take Tracks Local-Only" confirm + success toast (#349). Taking a
  * track local-only hides it from the plan branch going forward; it does NOT
  * unpublish it — earlier versions stay in git history and teammates who already

@@ -590,7 +590,7 @@
         },
         {
           "command": "workPlan.takeRepoLocal",
-          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
+          "when": "view == workPlan.tree && viewItem =~ /\\bplanBranch\\b/",
           "group": "0_workPlanRepo@5"
         },
         {
