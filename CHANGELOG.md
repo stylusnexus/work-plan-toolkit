@@ -6,6 +6,23 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.27+687d8ee — 2026-12-27 (#707)
+
+fix: stop offering plan sync without a plan branch
+
+- **Sync Shared Plan** and **Take Tracks Local-Only** now appear only when a repo's shared plan is on its own branch. A plan kept in the normal checkout is updated with `git pull`.
+- **Publish to Team** on such a repo now says how to share the track by hand and changes nothing.
+- `sync`, `push`, `status` and `push-track` no longer suggest `plan-branch init` when the plan is in the checkout.
+- VS Code extension 0.28.1.
+- New and refreshed screenshots: the Plans view, the right-click menus, the dependency graph and the overflow menu.
+- READMEs and help text cover sharing without a plan branch.
+
+Ships #703
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjarz74RQzsu6HxoXecnV
+
 ## 2026.12.26+42e7007 — 2026-12-26 (#702)
 
 feat(vscode): act on several plans at once
