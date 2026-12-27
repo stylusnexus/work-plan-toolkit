@@ -21,7 +21,7 @@
 <meta property="og:image" content="https://stylusnexus.github.io/work-plan-toolkit/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Work Plan Viewer dependency graph for a track named platform-health, with next-up issues, a depends-on edge and a blocking issue, above the track's issue table.">
+<meta property="og:image:alt" content="Work Plan Viewer dependency graph for a track named project-dashboard, with next-up issues, a depends-on edge and a blocking issue, above the track's detail panel.">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Work Plan Viewer: VS Code extension for work-plan">
@@ -195,7 +195,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <figcaption>Pull Requests shows the status before each title.</figcaption>
 </figure>
 <figure>
-<img src="../assets/dependency-graph.png" width="1400" height="494" alt="Dependency graph for the track platform-health showing next-up issues #487 and #1556, a depends-on edge to the idea-mode track and blocking issue #4821, above the detail panel's issue table grouped by milestone.">
+<img src="../assets/dependency-graph.png" width="1400" height="956" alt="Work Plan Viewer's dependency graph for the track project-dashboard: issue #110 blocks the track and issue #120, next-up arrows lead to #120 and #130, and a depends-on edge leads to the project-data track. Below it, the detail panel lists the open issues with state and assignee, plus blockers, depends-on and next-up chips.">
 <figcaption>The dependency graph and track detail panel.</figcaption>
 </figure>
 <figure>
@@ -225,8 +225,20 @@ Order: #110, #115, #120, #130</code></pre>
 3. #120 Build the project summary (this)
 4. #130 Add filters to the dashboard</code></pre>
 <figure>
-<img src="../assets/untracked-bucket.png" width="776" height="210" loading="lazy" alt="The Untracked node in the Work Plan sidebar with three open issues and a context menu item reading Work Plan: Slot Untracked Issue into Track.">
-<figcaption>The Untracked bucket: open issues no track references, one right-click from a track.</figcaption>
+<img src="../assets/plans-view.png" width="418" height="340" loading="lazy" alt="The Plans view listing six plan files for an example repository, each with a status icon and its phase and file counts, above an Archived group.">
+<figcaption>The Plans view: each plan shows its status, its progress and whether it has gone cold.</figcaption>
+</figure>
+<figure>
+<img src="../assets/track-menu.png" width="798" height="665" loading="lazy" alt="The right-click menu of a track, with More Actions open to show Publish to Team.">
+<figcaption>Right-click a track for its actions. Publish to Team is under More Actions.</figcaption>
+</figure>
+<figure>
+<img src="../assets/repo-menu.png" width="575" height="300" loading="lazy" alt="The right-click menu of a repository, listing New Track, Fetch Open Issues, two Suggest Tracks choices, Sync Shared Plan, Take Tracks Local-Only, Clear Local Path and Remove Repo.">
+<figcaption>Right-click a repository. Sync Shared Plan and Take Tracks Local-Only show only when the shared plan has its own branch.</figcaption>
+</figure>
+<figure>
+<img src="../assets/untracked-bucket.png" width="500" height="265" loading="lazy" alt="The Untracked group with three open issues and the menu of one issue, offering Add Untracked Issue to Track and Close Issue on GitHub.">
+<figcaption>Open issues that no track references. Right-click one to add it to a track.</figcaption>
 </figure>
 
 <h2 id="act">What Work Plan Viewer can change</h2>
@@ -248,8 +260,8 @@ Order: #110, #115, #120, #130</code></pre>
 </figure>
 </div>
 <figure>
-<img src="../assets/command-menu.png" width="598" height="326" loading="lazy" alt="The Tracks view overflow menu listing Work Plan: New Track, Add Repo, Set Notes Location and Run Hygiene.">
-<figcaption>The view's overflow menu: New Track, Add Repo, Set Notes Location and Run Hygiene.</figcaption>
+<img src="../assets/command-menu.png" width="700" height="260" loading="lazy" alt="The Tracks view overflow menu: Show Archived Tracks, New Track, Add Repo, Set Notes Location, Local History and Run Hygiene.">
+<figcaption>The ⋯ menu at the top of Tracks.</figcaption>
 </figure>
 
 <h2 id="install">Install Work Plan Viewer</h2>

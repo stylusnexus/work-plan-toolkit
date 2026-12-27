@@ -6,6 +6,20 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.28.1] - 2026-12-27
+
+### Fixed
+
+These changes need an updated CLI. With an older CLI the menus stay as they were.
+
+- **Sync Shared Plan** and **Take Tracks Local-Only** appear only on repos with
+  a separate plan branch. They always failed on repos that keep the shared plan
+  in their normal checkout.
+- **Publish to Team** on such a repo says how to share the track by hand. It no
+  longer promises to push to a plan branch that does not exist.
+- Messages on such a repo no longer suggest `plan-branch init`, which can point
+  the Tracks view at a new, empty branch.
+
 ## [0.28.0] - 2026-12-26
 
 ### Added

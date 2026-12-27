@@ -215,7 +215,7 @@ describe("trackedIssueNumbers", () => {
     const t = makeTrack({
       repo: "o/r",
       issues: [makeIssue({ number: 12 })],
-      blockers: ["#34", "gated on the cost go/no-go verdict (#5548 telemetry)"],
+      blockers: ["#34", "gated on the load-test result (#5548 metrics)"],
     });
     assert.deepEqual(trackedIssueNumbers(exp([t]), "o/r").sort((a, b) => a - b), [12, 34]);
   });
@@ -240,7 +240,7 @@ describe("blockerIssue", () => {
     // We must NOT extract 5550 here: it's an active next_up item the author is
     // describing, not the blocker itself.
     assert.equal(
-      blockerIssue("#5550 selective routing is gated on the verdict, needs #5548"),
+      blockerIssue("#5550 new cache is gated on the result, needs #5548"),
       null,
     );
     assert.equal(blockerIssue("waiting on design review"), null);

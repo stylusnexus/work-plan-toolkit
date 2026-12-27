@@ -21,7 +21,7 @@
 <meta property="og:image" content="https://stylusnexus.github.io/work-plan-toolkit/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Work Plan Viewer dependency graph for a track named platform-health, with next-up issues, a depends-on edge and a blocking issue, above the track's issue table.">
+<meta property="og:image:alt" content="Work Plan Viewer dependency graph for a track named project-dashboard, with next-up issues, a depends-on edge and a blocking issue, above the track's detail panel.">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="work-plan CLI command reference | work-plan toolkit">
@@ -223,7 +223,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <h3><code>move</code></h3>
 <p class="usage"><code>work-plan move &lt;issue-num&gt; &lt;from-track&gt; &lt;to-track&gt; [--repo=&lt;key&gt;]</code></p>
 <p>Move an issue from one track to another (remove from source frontmatter, add to destination). Source-first — the verb is the intent. Both tracks must be active and in the same repo.</p>
-<p class="muted">Example: <code>/work-plan move 4234 platform-health org-sharing</code></p>
+<p class="muted">Example: <code>/work-plan move 120 project-data project-dashboard</code></p>
 </div>
 <div class="cmd" id="cmd-demote-to-reference">
 <h3><code>demote-to-reference</code></h3>
@@ -400,7 +400,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-push-track">
 <h3><code>push-track</code></h3>
 <p class="usage"><code>work-plan push-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--no-push] [--confirm=&lt;token&gt;]</code></p>
-<p>Promote a PRIVATE track (local-only, in notes_root) to the repo&#x27;s SHARED tier and publish it (#306). Moves the track&#x27;s <code>.md</code> into the repo&#x27;s <code>.work-plan/</code> (on its <code>plan_branch</code>, via a worktree), removes the private copy so it isn&#x27;t duplicated, commits to the plan branch, and pushes — unless <code>--no-push</code> (keeps it local). The tier is derived from location, so this is a file move, not a frontmatter edit. Requires the repo to have a local clone + a <code>plan_branch</code> (else hints <code>plan-branch init</code>). Pushing to a PUBLIC repo makes the track world-visible, so the push is confirm-token gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>).</p>
+<p>Promote a PRIVATE track (local-only, in notes_root) to the repo&#x27;s SHARED tier and publish it (#306). Moves the track&#x27;s <code>.md</code> into the repo&#x27;s <code>.work-plan/</code> (on its <code>plan_branch</code>, via a worktree), removes the private copy so it isn&#x27;t duplicated, commits to the plan branch, and pushes — unless <code>--no-push</code> (keeps it local). The tier is derived from location, so this is a file move, not a frontmatter edit. Requires the repo to have a local clone + a <code>plan_branch</code> (if the plan is in the normal checkout, it says how to share the file by hand; with no shared plan, it suggests <code>plan-branch init</code>). Pushing to a PUBLIC repo makes the track world-visible, so the push is confirm-token gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>).</p>
 <p class="muted">Example: <code>/work-plan push-track my-feature --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-unshare-track">
@@ -421,31 +421,31 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <h3><code>plan-confirm</code></h3>
 <p class="usage"><code>work-plan plan-confirm --repo=&lt;key&gt; --verdict=shipped|partial|dead [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
 <p>Affirm a human verdict on ONE plan/spec doc by writing <code>verdict_override</code> into its YAML frontmatter — FRONTMATTER-ONLY (never the body, manifest, checkboxes, or status banner) (#286). plan-status then pins that verdict over the mechanical one and silences the &#x27;shipped but boxes unchecked&#x27; lie-gap. Use when a plan genuinely shipped but its phase checkboxes were never ticked, so the red lie-gap X is a false alarm. <code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>. On a PUBLIC repo it prints a confirm heads-up + token and exits (re-run with --confirm=&lt;token&gt;) — the VS Code viewer surfaces this as a modal. --clear removes the override.</p>
-<p class="muted">Example: <code>/work-plan plan-confirm --repo=myproject --verdict=shipped -- docs/superpowers/plans/2026-03-16-idea-mode-ui.md</code></p>
+<p class="muted">Example: <code>/work-plan plan-confirm --repo=myproject --verdict=shipped -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-ack">
 <h3><code>plan-ack</code></h3>
 <p class="usage"><code>work-plan plan-ack --repo=&lt;key&gt; [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
 <p>Persist an acknowledgment into ONE plan/spec doc&#x27;s YAML <strong>frontmatter only</strong> (<code>acknowledged: true</code>) — never the body/manifest/checkboxes/banner (#286). Unlike the VS Code viewer&#x27;s default ack (per-machine, ephemeral <code>workspaceState</code>), this is durable + shared: it&#x27;s committed with the repo, and <code>plan-status</code> reads it back to demote the doc. <code>&lt;rel&gt;</code> is the repo-relative doc path. Public-repo gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>). <code>--clear</code> removes it.</p>
-<p class="muted">Example: <code>/work-plan plan-ack --repo=myproject -- docs/superpowers/plans/2026-03-16-idea-mode-ui.md</code></p>
+<p class="muted">Example: <code>/work-plan plan-ack --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-baseline">
 <h3><code>plan-baseline</code></h3>
 <p class="usage"><code>work-plan plan-baseline --repo=&lt;key&gt; [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
 <p>Stamp the CURRENT computed verdict into ONE plan/spec doc&#x27;s YAML <strong>frontmatter only</strong> as a drift baseline (<code>verdict_baseline</code>) (#286). Distinct from <code>plan-confirm</code> (a human pin) and the body banner. <code>plan-status</code> then flags <strong>drift</strong> when the live verdict diverges from the baseline — catching a once-shipped plan that silently regressed (its declared files were deleted/moved). The baseline value is computed authoritatively here. A plan that lists no files, or mostly files outside the repo, is refused: there is nothing to watch. So is a plan with a confirmed verdict, which silences drift. Public-repo gated; <code>--clear</code> removes it. <code>verdict_override</code>, if present, suppresses drift.</p>
-<p class="muted">Example: <code>/work-plan plan-baseline --repo=myproject -- docs/superpowers/plans/2026-03-16-idea-mode-ui.md</code></p>
+<p class="muted">Example: <code>/work-plan plan-baseline --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-archive">
 <h3><code>plan-archive</code></h3>
 <p class="usage"><code>work-plan plan-archive --repo=&lt;key&gt; [--draft] [--yes] [--json] -- &lt;rel&gt;</code></p>
 <p>Archive ONE plan/spec doc whose effective verdict is shipped: history-preserving <code>git mv</code> into archive/shipped/. Refuses non-shipped docs; skips (never overwrites) a name collision. --draft previews; --yes skips the prompt for non-interactive callers (the VS Code viewer); --json emits a single {action,rel,outcome,dest} object. <code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>.</p>
-<p class="muted">Example: <code>/work-plan plan-archive --repo=myproject -- docs/superpowers/plans/2026-03-16-idea-mode-ui.md</code></p>
+<p class="muted">Example: <code>/work-plan plan-archive --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-unarchive">
 <h3><code>plan-unarchive</code></h3>
 <p class="usage"><code>work-plan plan-unarchive --repo=&lt;key&gt; [--draft] [--yes] [--json] -- &lt;rel&gt;</code></p>
 <p>Restore ONE archived plan/spec doc back OUT of archive/&lt;kind&gt;/ to its live location — the inverse of plan-archive (#388). Refuses (never overwrites) a collision with a live doc of the same name. Git-aware staged/local move. --draft previews; --yes / --json for non-interactive callers. <code>&lt;rel&gt;</code> is the archived doc&#x27;s repo-relative path (from <code>plan-status --json --include-archived</code>).</p>
-<p class="muted">Example: <code>/work-plan plan-unarchive --repo=myproject -- docs/superpowers/plans/archive/shipped/2026-03-16-idea-mode-ui.md</code></p>
+<p class="muted">Example: <code>/work-plan plan-unarchive --repo=myproject -- docs/superpowers/plans/archive/shipped/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <h2 id="github-writes">Commands that write to GitHub</h2>
 <p>These are the only commands that change GitHub issues, alongside plan-status --issues. Each one is opt-in.</p>

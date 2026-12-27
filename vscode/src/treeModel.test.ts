@@ -7,6 +7,7 @@ import {
   mergeFetchedUntracked,
   mergeStaleUntracked,
   badgeCounts,
+  noPlanBranchPublishCopy,
   takeLocalCopy,
   shouldExpandRepos,
   sortTracks,
@@ -175,7 +176,7 @@ describe("trackHint", () => {
   });
 
   test("a free-text-only blocker → bare '⛔ blocked' (no prose in the label)", () => {
-    const track = makeTrack({ blockers: ["gated on the cost go/no-go verdict"], next_up: [200] });
+    const track = makeTrack({ blockers: ["gated on the load-test result"], next_up: [200] });
     assert.equal(trackHint(track), "⛔ blocked");
   });
 
@@ -1107,6 +1108,23 @@ describe("sortTracks — touched (#428)", () => {
       sortTracks(shuffled, "touched").map(n => n.name),
       sortTracks(NODES, "touched").map(n => n.name),
     );
+  });
+});
+
+describe("noPlanBranchPublishCopy (#703)", () => {
+  test("plan in the checkout: names both paths, never suggests init", () => {
+    const c = noPlanBranchPublishCopy("t", "/notes/t.md", "o/r", "r", "/code/r/.work-plan");
+    assert.match(c.title, /can't publish “t”/);
+    assert.match(c.detail, /\/notes\/t\.md/);
+    assert.match(c.detail, /\/code\/r\/\.work-plan/);
+    assert.match(c.detail, /commit and push/);
+    assert.match(c.detail, /Anyone who can read the repo/);
+    assert.doesNotMatch(c.detail, /plan-branch init/);
+  });
+  test("no shared plan yet: suggests init with the repo key", () => {
+    const c = noPlanBranchPublishCopy("t", null, "o/r", "r-key", null);
+    assert.match(c.detail, /plan-branch init r-key/);
+    assert.doesNotMatch(c.detail, /commit and push/);
   });
 });
 
