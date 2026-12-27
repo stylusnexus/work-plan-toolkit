@@ -193,6 +193,9 @@ export interface ConfigRepo {
   has_local: boolean;
   /** "PUBLIC" | "PRIVATE" | null (best-effort). */
   visibility: "PUBLIC" | "PRIVATE" | null;
+  /** Separate branch that holds the shared plan, or null when there is none.
+   *  Absent when the CLI predates the field. */
+  plan_branch?: string | null;
 }
 
 /** One open pull request from `work-plan list-prs` (#663). */

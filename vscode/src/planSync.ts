@@ -67,6 +67,8 @@ export function syncToast(r: SyncResult | null, repo: string): SyncToast {
       return { level: "info", text: `Work Plan: ${repo}'s plan branch is not on origin yet, so there is nothing to sync.` };
     case "would-fast-forward":
       return { level: "info", text: `Work Plan: ${repo} is ${n} commit${n === 1 ? "" : "s"} behind origin.` };
+    case "unconfigured":
+      return { level: "info", text: `Work Plan: ${r.message}` };
     case "offline":
       return { level: "warning", text: `Work Plan: ${r.message || "could not reach origin."} Nothing changed.` };
     case "diverged":

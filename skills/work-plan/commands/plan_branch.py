@@ -224,12 +224,21 @@ def _do_sync(cfg, key, entry, github, local_path, flags) -> int:
     branch = entry.get("plan_branch")
     want_json = "--json" in flags
     if not branch:
-        msg = f"repo '{key}' has no plan_branch. Run `plan-branch init {key}` first."
+        # `init` would point the shared tier at a new, empty branch, so never
+        # suggest it to a repo that already keeps its plan in the checkout.
+        in_checkout = (local_path / ".work-plan").is_dir()
+        if in_checkout:
+            msg = (f"repo '{key}' keeps its shared plan in its normal checkout, not on a "
+                   f"separate plan branch, so there is nothing to sync. To get your team's "
+                   f"changes, run `git pull` in {local_path}.")
+        else:
+            msg = (f"repo '{key}' has no shared plan yet. Run `plan-branch init {key}` "
+                   "to set one up.")
         if want_json:
             print(json.dumps({"repo": key, "plan_branch": None, "state": "unconfigured",
                               "message": msg}))
         else:
-            print(f"ERROR: {msg}")
+            print(f"{'Note' if in_checkout else 'ERROR'}: {msg}")
         return 1
 
     result = pw.sync_plan_branch(local_path, branch, dry_run="--dry-run" in flags)

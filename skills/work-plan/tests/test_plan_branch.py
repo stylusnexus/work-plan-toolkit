@@ -4,6 +4,7 @@ are mocked — offline, no real repo or yq touched.
 import io
 import json
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -390,3 +391,15 @@ class SyncCommandTest(unittest.TestCase):
         pwmod.sync_plan_branch.assert_not_called()
         rc, out, _ = _run(["sync", "myrepo", "--json"], cfg=_cfg())
         self.assertEqual(json.loads(out)["state"], "unconfigured")
+
+    def test_no_plan_branch_but_plan_in_checkout_says_git_pull(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".work-plan").mkdir()
+            for args in ([], ["--json"]):
+                rc, out, pwmod = _run(["sync", "myrepo", *args], cfg=_cfg(local=d))
+                self.assertEqual(rc, 1)
+                self.assertIn("git pull", out)
+                self.assertNotIn("plan-branch init", out)
+                self.assertNotIn("ERROR", out)
+                pwmod.sync_plan_branch.assert_not_called()
+            self.assertEqual(json.loads(out)["state"], "unconfigured")

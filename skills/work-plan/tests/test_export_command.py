@@ -350,7 +350,8 @@ class ExportRepoScopeTest(unittest.TestCase):
 
     def _run(self, args):
         tracks = [_track("a", "org/one", [1]), _track("b", "org/two", [2])]
-        cfg = {"repos": {"one": {"github": "org/one"}, "two": {"github": "org/two"}}}
+        cfg = {"repos": {"one": {"github": "org/one"}, "two": {"github": "org/two",
+                                                              "plan_branch": "work-plan/plan"}}}
         with patch("commands.export.load_config", return_value=cfg), \
              patch("commands.export.discover_tracks", return_value=tracks), \
              patch("commands.export.find_tier_duplicates", return_value=[]), \
@@ -372,6 +373,10 @@ class ExportRepoScopeTest(unittest.TestCase):
         opened.assert_called_once_with(["org/two"])
         # Every configured repo stays listed.
         self.assertEqual([r["repo"] for r in out["repos"]], ["org/one", "org/two"])
+
+    def test_repos_report_their_plan_branch(self):
+        _, out, *_ = self._run(["--json"])
+        self.assertEqual([r["plan_branch"] for r in out["repos"]], [None, "work-plan/plan"])
 
     def test_unscoped_export_has_no_scope_field(self):
         _, out, *_ = self._run(["--json"])

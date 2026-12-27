@@ -116,6 +116,9 @@ export interface RepoNode {
   /** true when the configured repo has a local checkout on disk (`has_local`);
    *  false for track-only repos. */
   hasLocal: boolean;
+  /** false when the repo has no separate plan branch, so Sync Shared Plan is
+   *  hidden. true when it has one, or when an older CLI does not say. */
+  hasPlanBranch: boolean;
   /**
    * True when the CLI's most recent `export --json` reported this repo's
    * open-issues fetch failed (Export.github_fetch_errors). The tree shows a
@@ -341,6 +344,7 @@ export function buildTree(exp: Export): RepoNode[] {
       tierDuplicates: [],
       folder: cr.folder,
       hasLocal: cr.has_local,
+      hasPlanBranch: cr.plan_branch !== null,
       fetchFailed: failedRepos.has(cr.repo),
     });
   }
@@ -360,6 +364,7 @@ export function buildTree(exp: Export): RepoNode[] {
         folder: null,
         fetchFailed: failedRepos.has(repoKey),
         hasLocal: false,
+        hasPlanBranch: false,
       });
     }
 

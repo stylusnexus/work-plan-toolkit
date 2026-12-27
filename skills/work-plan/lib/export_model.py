@@ -265,7 +265,7 @@ def build_export(tracks, issues_by_track, visibility, now: str,
     # Every CONFIGURED repo, independent of track membership (#288): so the
     # viewer can show a registered repo even when it has no tracks/plans yet —
     # the starting point for adding fresh tracks. Each entry:
-    # {folder, repo(slug), local, has_local, visibility}.
+    # {folder, repo(slug), local, has_local, visibility, plan_branch}.
     out["repos"] = list(config_repos or [])
     # Shared/private tier duplicates (#361, additive): tracks that exist in both
     # a repo's shared .work-plan/ and the private notes_root tier. Read-only
