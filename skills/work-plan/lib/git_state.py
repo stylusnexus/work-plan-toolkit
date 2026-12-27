@@ -147,11 +147,11 @@ _BRANCH_ISSUE_RE = re.compile(r"^(?:feat|fix)/(\d+)-")
 
 # Per-process memo for hot_issue_numbers, keyed by resolved repo path. A single
 # export/brief/orient run calls hot_issue_numbers once per track, but many tracks
-# share one clone (e.g. ~25 CritForge tracks → one checkout). Live git state can't
+# share one clone (e.g. 25 tracks → one checkout). Live git state can't
 # change mid-run, so caching by resolved path turns an O(tracks) rescan into
 # O(distinct clones). The CLI is one-shot, so the cache dies with the process;
 # tests reset it via _reset_hot_cache(). (#257 follow-up: pre-memo this was
-# ~40s × 25 tracks ≈ 16min for CritForge on every VS Code reload.)
+# ~40s × 25 tracks ≈ 16min on every VS Code reload.)
 _HOT_CACHE: dict = {}
 
 

@@ -192,11 +192,11 @@ describe("renderDetail — blocker chips", () => {
   it("renders a free-text blocker as escaped prose, not '#<sentence>'", () => {
     const track: Track = {
       ...platformHealth,
-      blockers: ["gated on the cost verdict <urgent> & needs #5548"],
+      blockers: ["gated on the load-test result <urgent> & needs #5548"],
     };
     const html = renderDetail(track);
     // The prose shows as a chip…
-    assert.ok(html.includes("gated on the cost verdict"), html);
+    assert.ok(html.includes("gated on the load-test result"), html);
     // …but never as a bogus "#<sentence>" issue ref…
     assert.ok(!html.includes("#gated"), html);
     // …and its angle brackets / ampersand are HTML-escaped (no raw injection).

@@ -78,7 +78,7 @@ export interface TrackPlan {
 /**
  * A track blocker: either a tracked issue number, or a free-text note. The
  * frontmatter `blockers:` list accepts both — `- 5550` / `- "#5550"` is an
- * issue ref; `- "gated on the cost verdict…"` is prose. The CLI export emits
+ * issue ref; `- "gated on the load-test result…"` is prose. The CLI export emits
  * them verbatim, so any consumer that treats a blocker as a number must funnel
  * it through `blockerIssue` first (a raw `i_${b}` of a prose blocker detonates
  * the Mermaid graph; an unescaped one injects HTML into the detail panel).
@@ -131,7 +131,7 @@ export interface Track {
   /** "PUBLIC" | "PRIVATE" | null (best-effort). */
   visibility: "PUBLIC" | "PRIVATE" | null;
   /** Track blockers. Usually issue numbers, but the frontmatter also accepts a
-   *  free-text note (e.g. "gated on the cost go/no-go verdict") — see Blocker. */
+   *  free-text note (e.g. "gated on the load-test result") — see Blocker. */
   blockers: Blocker[];
   /** Issue numbers queued as next-up. */
   next_up: number[];
@@ -193,6 +193,9 @@ export interface ConfigRepo {
   has_local: boolean;
   /** "PUBLIC" | "PRIVATE" | null (best-effort). */
   visibility: "PUBLIC" | "PRIVATE" | null;
+  /** Separate branch that holds the shared plan, or null when there is none.
+   *  Absent when the CLI predates the field. */
+  plan_branch?: string | null;
 }
 
 /** One open pull request from `work-plan list-prs` (#663). */

@@ -7,6 +7,7 @@ import {
   mergeFetchedUntracked,
   mergeStaleUntracked,
   badgeCounts,
+  noPlanBranchPublishCopy,
   takeLocalCopy,
   shouldExpandRepos,
   sortTracks,
@@ -175,7 +176,7 @@ describe("trackHint", () => {
   });
 
   test("a free-text-only blocker → bare '⛔ blocked' (no prose in the label)", () => {
-    const track = makeTrack({ blockers: ["gated on the cost go/no-go verdict"], next_up: [200] });
+    const track = makeTrack({ blockers: ["gated on the load-test result"], next_up: [200] });
     assert.equal(trackHint(track), "⛔ blocked");
   });
 
@@ -458,6 +459,21 @@ describe("buildTree", () => {
     assert.equal(tree[0].tier, "private");
   });
 
+  test("hasPlanBranch is false only when the CLI says there is no plan branch", () => {
+    const base = { local: "/p", has_local: true, visibility: null };
+    const tree = buildTree({
+      schema: 1,
+      generated_at: "2026-06-12T00:00:00Z",
+      tracks: [],
+      repos: [
+        { ...base, folder: "a", repo: "o/a", plan_branch: "work-plan/plan" },
+        { ...base, folder: "b", repo: "o/b", plan_branch: null },
+        { ...base, folder: "c", repo: "o/c" }, // older CLI: field absent
+      ],
+    });
+    assert.deepEqual(tree.map(r => r.hasPlanBranch), [true, false, true]);
+  });
+
   test("an empty PUBLIC config repo still flags isPublic for the ⚠ badge", () => {
     const exp: Export = {
       schema: 1,
@@ -596,7 +612,7 @@ describe("buildTree — fetchFailed (github_fetch_errors)", () => {
 
 describe("repoDescription", () => {
   function repoNode(overrides: Partial<RepoNode> = {}): RepoNode {
-    return { kind: "repo", repo: "your-org/myproject", isPublic: false, tier: "private", tracks: [], untracked: [], tierDuplicates: [], folder: null, hasLocal: false, fetchFailed: false, ...overrides };
+    return { kind: "repo", repo: "your-org/myproject", isPublic: false, tier: "private", tracks: [], untracked: [], tierDuplicates: [], folder: null, hasLocal: false, hasPlanBranch: false, fetchFailed: false, ...overrides };
   }
 
   test("private repo → the tier text", () => {
@@ -852,7 +868,7 @@ describe("trackCountsLabel", () => {
 describe("mergeFetchedUntracked", () => {
   const repoNode = (repo: string, untracked: Issue[] = []): RepoNode => ({
     kind: "repo", repo, isPublic: false, tier: "private",
-    tracks: [], untracked, tierDuplicates: [], folder: repo, hasLocal: true, fetchFailed: false,
+    tracks: [], untracked, tierDuplicates: [], folder: repo, hasLocal: true, hasPlanBranch: false, fetchFailed: false,
   });
   const issue = (n: number): Issue => ({
     number: n, title: `#${n}`, state: "open", assignee: "—", milestone: null, in_progress: false,
@@ -909,12 +925,12 @@ describe("mergeStaleUntracked", () => {
   });
   const failedRepoNode = (repo: string): RepoNode => ({
     kind: "repo", repo, isPublic: false, tier: "private",
-    tracks: [], untracked: [], tierDuplicates: [], folder: "f", hasLocal: true,
+    tracks: [], untracked: [], tierDuplicates: [], folder: "f", hasLocal: true, hasPlanBranch: false,
     fetchFailed: true,
   });
   const okRepoNode = (repo: string): RepoNode => ({
     kind: "repo", repo, isPublic: false, tier: "private",
-    tracks: [], untracked: [], tierDuplicates: [], folder: "f", hasLocal: true,
+    tracks: [], untracked: [], tierDuplicates: [], folder: "f", hasLocal: true, hasPlanBranch: false,
     fetchFailed: false,
   });
 
@@ -1092,6 +1108,23 @@ describe("sortTracks — touched (#428)", () => {
       sortTracks(shuffled, "touched").map(n => n.name),
       sortTracks(NODES, "touched").map(n => n.name),
     );
+  });
+});
+
+describe("noPlanBranchPublishCopy (#703)", () => {
+  test("plan in the checkout: names both paths, never suggests init", () => {
+    const c = noPlanBranchPublishCopy("t", "/notes/t.md", "o/r", "r", "/code/r/.work-plan");
+    assert.match(c.title, /can't publish “t”/);
+    assert.match(c.detail, /\/notes\/t\.md/);
+    assert.match(c.detail, /\/code\/r\/\.work-plan/);
+    assert.match(c.detail, /commit and push/);
+    assert.match(c.detail, /Anyone who can read the repo/);
+    assert.doesNotMatch(c.detail, /plan-branch init/);
+  });
+  test("no shared plan yet: suggests init with the repo key", () => {
+    const c = noPlanBranchPublishCopy("t", null, "o/r", "r-key", null);
+    assert.match(c.detail, /plan-branch init r-key/);
+    assert.doesNotMatch(c.detail, /commit and push/);
   });
 });
 

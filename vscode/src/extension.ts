@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import * as fs from "node:fs";
+import * as path from "node:path";
 import {
   exportJson, listRepoOpenIssues, makeSpawnRunner, checkVersion,
   MIN_REFRESH_SAFE_CLI_VERSION, isRefreshSafeCliVersion,
@@ -24,7 +25,7 @@ import { ackKey, unregisteredTrackRepos, LEGEND, archivableSelection, selectedDo
 import type { Lens, TrackNode, UntrackedIssueNode, UntrackedGroupNode, RepoNode, SuggestedIssueNode, SuggestedGroupNode } from "./tree.ts";
 import type { Track, Issue, PlanDoc } from "./model.ts";
 import { trackedIssueNumbers, collectMilestones, trackKey, trackRepoQualifier } from "./model.ts";
-import { badgeCounts, takeLocalCopy } from "./treeModel.ts";
+import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel.ts";
 import { readSuggestions } from "./suggestions.ts";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
@@ -2561,6 +2562,18 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         return;
       }
       const repoLabel = track.repo ?? "this repo";
+      // No plan branch: the CLI would refuse, so say how to share instead of
+      // promising a push. An older CLI omits the field and keeps the old flow.
+      const cfgRepo = provider.rawExport?.repos?.find(r => r.folder !== null && r.folder === track.folder);
+      if (cfgRepo?.plan_branch === null) {
+        const dir = cfgRepo.local === null ? null : path.join(cfgRepo.local, ".work-plan");
+        const copy = noPlanBranchPublishCopy(
+          track.name, track.path, repoLabel, cfgRepo.folder!,
+          dir !== null && fs.existsSync(dir) ? dir : null,
+        );
+        await vscode.window.showInformationMessage(copy.title, { modal: true, detail: copy.detail });
+        return;
+      }
       const exposure = track.visibility === "PUBLIC"
         ? `\n\n⚠ ${repoLabel} is PUBLIC — promoting + pushing makes this track visible to anyone on the internet, and it stays in public git history.`
         : "";

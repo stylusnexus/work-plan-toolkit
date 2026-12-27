@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.28.0",
+  "version": "0.28.1",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -575,32 +575,32 @@
       "view/item/context": [
         {
           "command": "workPlan.newTrack",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "0_workPlanRepo@1"
         },
         {
           "command": "workPlan.fetchOpenIssues",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "0_workPlanRepo@2"
         },
         {
           "command": "workPlan.syncSharedPlan",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /\\bplanBranch\\b/",
           "group": "0_workPlanRepo@4"
         },
         {
           "command": "workPlan.takeRepoLocal",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /\\bplanBranch\\b/",
           "group": "0_workPlanRepo@5"
         },
         {
           "command": "workPlan.clearRepoLocal",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "9_workPlanRepoDanger@1"
         },
         {
           "command": "workPlan.removeRepo",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "9_workPlanRepoDanger@2"
         },
         {
@@ -700,12 +700,12 @@
         },
         {
           "command": "workPlan.suggestTracks",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "0_workPlanRepo@3"
         },
         {
           "command": "workPlan.suggestTracksOffline",
-          "when": "view == workPlan.tree && viewItem == workPlanRepo",
+          "when": "view == workPlan.tree && viewItem =~ /^workPlanRepo\\b/",
           "group": "0_workPlanRepo@4"
         },
         {

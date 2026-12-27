@@ -17,7 +17,7 @@ class TestBlockerIssue(unittest.TestCase):
     def test_prose_is_free_text_even_with_embedded_ref(self):
         # Must NOT extract 5550 — it's an active next_up item being described.
         self.assertIsNone(
-            blocker_issue("#5550 selective routing is gated on the verdict, needs #5548")
+            blocker_issue("#5550 new cache is gated on the result, needs #5548")
         )
         self.assertIsNone(blocker_issue("waiting on design review"))
 
@@ -38,7 +38,7 @@ class TestBlockerDisplay(unittest.TestCase):
         self.assertEqual(blocker_display("5550"), "#5550")
 
     def test_free_text_shown_verbatim_without_hash(self):
-        prose = "gated on the cost go/no-go verdict"
+        prose = "gated on the load-test result"
         self.assertEqual(blocker_display(prose), prose)
         self.assertNotIn("#", blocker_display(prose))
 

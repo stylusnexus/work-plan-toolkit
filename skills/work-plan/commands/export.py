@@ -222,6 +222,7 @@ def run(args: list[str]) -> int:
             "local": str(local) if local else None,
             "has_local": bool(local and local.exists()),
             "visibility": visibility.get(slug),
+            "plan_branch": (block.get("plan_branch") if isinstance(block, dict) else None) or None,
         })
 
     # Resolve each track's declared plan link into an execution badge (#285).

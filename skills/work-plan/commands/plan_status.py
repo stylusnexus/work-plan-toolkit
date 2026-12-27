@@ -149,7 +149,7 @@ def _evaluate(doc, repo_root, today, dead_days, stall_days, last_dates=None) -> 
     # `last_dates` is the batched {path: datetime} map precomputed in run() (#391)
     # over every doc rel AND every declared path — one chunked git walk for the
     # whole repo. When present, serve score_manifest's per-Modify-path
-    # `committed_since` (the real O(n) cost — 1434 git spawns on CritForge), the
+    # `committed_since` (the real O(n) cost — over 1,000 git spawns on a large repo), the
     # doc's own last-commit date, and the partial-staleness clock from it: zero
     # git spawns in this loop. When absent (direct callers / tests), fall back to
     # the per-path git calls so behavior is unchanged.
@@ -548,8 +548,8 @@ def run(args: list) -> int:
     # Batch EVERY git date the scan needs — each doc's own rel plus every declared
     # path (Modify paths drive score_manifest's committed_since, the real O(n)
     # cost) — into one chunked git walk (#391), instead of a subprocess per path.
-    # This is what hung the Plans view on large repos (CritForge: 391 docs +
-    # 1434 declared paths = ~1800 git spawns → ~40s, now a handful of walks).
+    # This is what hung the Plans view on large repos (hundreds of docs
+    # and over 1,000 declared paths = ~40s of git spawns, now a handful of walks).
     batch_paths = set()
     for d in docs:
         batch_paths.add(d.rel)
