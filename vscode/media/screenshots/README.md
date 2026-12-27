@@ -13,11 +13,14 @@ your dark theme is great, crop tight to the relevant UI.
 | `critical-path-formats.png` | The Format dropdown showing the three clipboard formats. |
 | `critical-path.png` | The **Show critical path** view with an issue clicked: columns by steps from startable, the text flow with Copy, red ⛔ / amber ⏳ marks. Captured from example data (`your-org/myapp`), not a real repo. |
 | `write-confirm-modal.png` | The **public-repo confirm modal** — right-click `work-plan-viewer` → Edit Track Fields → change status, capture the "Write anyway / Keep private" dialog. |
-| `untracked-bucket.png` | A repo's **⊘ Untracked (N)** node expanded, showing open issues in no track (right-click → Slot into a track). |
+| `untracked-bucket.png` | The **Untracked** group expanded, with the right-click menu of one issue open. Example data. |
 | `no-project.png` | The Tracks prompt in an empty RSCode window, cropped to the Work Plan pane. |
 | `pull-requests.png` | The Pull Requests view with check, review and draft statuses, captured with example data. |
 | `onboarding.png` | The **empty-state welcome** — "No work-plan repos yet" with the **Add a repo** / **Set notes location** buttons. (Point `cliPath` at a fresh config to reproduce, or you already have it.) |
-| `command-menu.png` | The view-title **`⋯` overflow menu** open — New Track / Add Repo / Set Notes Location / Run Hygiene. |
+| `plans-view.png` | The **Plans** view with one repo expanded, after **Scan All Plans**. Example data. |
+| `track-menu.png` | A track's right-click menu with **More Actions** open. Example data. |
+| `repo-menu.png` | A repo's right-click menu, using a repo whose shared plan has its own branch. Example data. |
+| `command-menu.png` | The Tracks view **`⋯`** menu open, with the whole menu visible. Example data. |
 
 The Marketplace and Open VSX READMEs update on the next extension release.
 

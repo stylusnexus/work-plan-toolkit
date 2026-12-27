@@ -98,14 +98,14 @@ Order: #110, #115, #120, #130
 ![Public-repo confirm modal](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/write-confirm-modal.png)
 *The "Write anyway / Keep private" modal before any write into a public repo.*
 
-![The Untracked bucket](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/untracked-bucket.png)
-*Open issues that no track references — slot one in with a right-click.*
+![The Untracked group with three open issues and the menu of one issue, offering Add Untracked Issue to Track and Close Issue on GitHub](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/untracked-bucket.png)
+*Open issues that no track references. Right-click one to add it to a track.*
 
 ![Cold-start onboarding](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/onboarding.png)
 *Get started from empty: add a repo and choose where your notes live — no CLI needed.*
 
-![Command menu](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/command-menu.png)
-*The `⋯` menu: New Track, Add Repo, Set Notes Location, Run Hygiene (track verbs are on each track's right-click menu).*
+![The Tracks view overflow menu: Show Archived Tracks, New Track, Add Repo, Set Notes Location, Local History and Run Hygiene](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/command-menu.png)
+*The ⋯ menu at the top of Tracks.*
 
 ## Install
 
@@ -141,6 +141,12 @@ Every action runs the CLI under the hood. Commands live where they're relevant �
 When a lens or non-default sort is active, it's shown inline next to the **Tracks** view title (e.g. `milestone: v2.0.0 · blocked-first`) so the active filter is always visible — no need to reopen the quick-pick to remember why tracks are hidden. The label clears once you return to "All tracks" with the default sort.
 
 ### Track actions (right-click a track)
+
+![The right-click menu of a track, with More Actions open to show Publish to Team](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/track-menu.png)
+*Right-click a track for its actions. Publish to Team is under More Actions.*
+
+![The right-click menu of a repository, listing New Track, Fetch Open Issues, two Suggest Tracks choices, Sync Shared Plan, Take Tracks Local-Only, Clear Local Path and Remove Repo](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/repo-menu.png)
+*Right-click a repository. Sync Shared Plan and Take Tracks Local-Only show only when the shared plan has its own branch.*
 
 The menu is organized by how often you reach for each action — the daily-driver verbs are surfaced at the top, the rarely-touched and config actions are tucked behind a **More Actions ▸** submenu, and the one genuinely destructive action (**Delete**) is fenced alone at the very bottom. Order top to bottom: **open the file** → **session** verbs → **next-up** → **issues** → **refresh** → **lifecycle** (Close / Archive — both reversible or archived, not deletions) → **More Actions ▸** → a **Help** link → **Delete**. A **What Do These Actions Do?** entry opens this section in your browser.
 
@@ -200,6 +206,9 @@ A list of **open pull requests**, between Tracks and Plans, grouped by repo. It 
 - **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.
 
 ### Plans view
+
+![The Plans view listing six plan files for an example repository, each with a status icon and its phase and file counts, above an Archived group](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/plans-view.png)
+*The Plans view: each plan shows its status, its progress and whether it has gone cold.*
 
 A second tree below the Tracks view, in the same Work Plan container. Where the Tracks view is about *issues*, the Plans view is about *documents* — the plan/spec docs in your repos and their `plan-status` health. Its reason to exist is to catch the plans that **started executing and then drifted off** — half-built work scattered across repos that no issue-tracker view surfaces. It's read-only except for a few **frontmatter-only** writes (Confirm Verdict, Acknowledge & Save to Doc, Stamp Baseline) and the archive/restore moves, below.
 
