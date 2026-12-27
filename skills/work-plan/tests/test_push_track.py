@@ -196,9 +196,23 @@ class PushTrackTest(unittest.TestCase):
     def test_no_plan_branch_hints_init(self):
         with tempfile.TemporaryDirectory() as d:
             _, cfg, track, shared, priv = self._setup(d, plan_branch=None)
+            shared.rmdir()  # no shared plan anywhere yet
             rc, out, err, mpush = self._drive(cfg, track, shared, ["my-feature"])
             self.assertEqual(rc, 1)
             self.assertIn("plan-branch init", err)
+
+    def test_plan_in_checkout_never_hints_init(self):
+        with tempfile.TemporaryDirectory() as d:
+            _, cfg, track, shared, priv = self._setup(d, plan_branch=None)
+            for extra in ([], ["--no-push"]):
+                rc, out, err, mpush = self._drive(cfg, track, shared, ["my-feature", *extra])
+                self.assertEqual(rc, 1)
+                self.assertNotIn("plan-branch init", err)
+                self.assertIn(str(shared), err)
+                self.assertIn(str(priv), err)
+                self.assertTrue(priv.exists())
+                self.assertEqual(list(shared.iterdir()), [])
+                mpush.assert_not_called()
 
     def test_dest_exists_aborts(self):
         with tempfile.TemporaryDirectory() as d:

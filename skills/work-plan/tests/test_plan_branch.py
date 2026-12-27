@@ -194,6 +194,17 @@ class PushTest(unittest.TestCase):
         rc, out, _ = _run(["push", "myrepo"], cfg=_cfg())
         self.assertEqual(rc, 1)
         self.assertIn("no plan_branch", out)
+        self.assertIn("plan-branch init", out)
+
+    def test_push_and_status_with_plan_in_checkout_never_hint_init(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".work-plan").mkdir()
+            for action, code in (("push", 1), ("status", 0)):
+                rc, out, pwmod = _run([action, "myrepo"], cfg=_cfg(local=d))
+                self.assertEqual(rc, code)
+                self.assertIn("normal checkout", out)
+                self.assertNotIn("plan-branch init", out)
+                pwmod.push_plan_branch.assert_not_called()
 
     def test_local_branch_missing_errs(self):
         rc, out, _ = _run(["push", "myrepo"], cfg=_cfg(plan_branch="work-plan/plan"),

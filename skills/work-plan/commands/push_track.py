@@ -75,6 +75,16 @@ def run(args: list) -> int:
         print(f"repo '{track.folder}' has no local clone path in config.", file=sys.stderr)
         return 2
     if not branch:
+        # Never suggest `init` to a repo that keeps its plan in the checkout: it
+        # would point the shared tier at a new, empty branch (#703).
+        checkout_plan = Path(local).expanduser() / ".work-plan"
+        if checkout_plan.is_dir():
+            print(f"repo '{track.folder}' keeps its shared plan in its normal checkout, "
+                  f"not on a separate plan branch, so '{track.name}' can't be published "
+                  f"from here. To share it, move {track.path} into {checkout_plan}, then "
+                  "commit and push it like any other file. Anyone who can read the repo "
+                  "will be able to read it.", file=sys.stderr)
+            return 1
         print(f"repo '{track.folder}' has no shared plan branch. Set one up first:\n"
               f"  /work-plan plan-branch init {track.folder}", file=sys.stderr)
         return 1

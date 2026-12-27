@@ -189,7 +189,10 @@ def _do_status(cfg, key, entry, github, local_path, flags) -> int:
                               "configured": False}))
         else:
             print(f"repo '{key}': no plan_branch configured.")
-            print(f"  Run `plan-branch init {key}` to set one up.")
+            if (local_path / ".work-plan").is_dir():
+                print(f"  Its shared plan is in its normal checkout: {local_path / '.work-plan'}")
+            else:
+                print(f"  Run `plan-branch init {key}` to set one up.")
         return 0
 
     pw.fetch_branch(local_path, branch)  # best-effort: accurate published/unpushed
@@ -273,6 +276,11 @@ def _do_sync(cfg, key, entry, github, local_path, flags) -> int:
 def _do_push(cfg, key, entry, github, local_path, flags) -> int:
     branch = entry.get("plan_branch")
     if not branch:
+        if (local_path / ".work-plan").is_dir():
+            print(f"Note: repo '{key}' keeps its shared plan in its normal checkout, not on "
+                  "a separate plan branch. To share changes, commit and push "
+                  f"{local_path / '.work-plan'} like any other files.")
+            return 1
         print(f"ERROR: repo '{key}' has no plan_branch. Run `plan-branch init "
               f"{key}` first.")
         return 1
