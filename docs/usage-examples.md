@@ -223,6 +223,8 @@ A push can stop and ask first. On a public repo, or when `origin` does not clear
 
 Read the reason, then re-run the same command with `--confirm=<token>`. The token only works for that exact destination, command, track, branch and commit list. To keep a promotion local for now, add `--no-push`; `plan-branch push myproject --dry-run` previews what a push would send.
 
+**Without a plan branch:** if the repo keeps its shared tracks in `.work-plan/` in the normal checkout, move the track's `.md` file into that folder, then commit and push it like any other file. Teammates get it with `git pull`. `push-track` and `plan-branch sync`/`push` need a plan branch.
+
 Taking a track back: `/work-plan unshare-track ux-redesign` (moves it to the private tier; earlier versions stay in the plan branch's history).
 
 ## Are my plans still live? (plan-status)
