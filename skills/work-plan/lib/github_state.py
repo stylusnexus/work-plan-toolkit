@@ -4,7 +4,7 @@ import re
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable, Optional
 
 from lib import rate_limit
@@ -599,18 +599,36 @@ def fetch_open_issues(repo: str, limit: int = 1000) -> Optional[list[dict]]:
 
 
 # One query per repo; measured at 1 rate-limit point (#663).
-_GQL_OPEN_PRS = (
-    "query($owner: String!, $name: String!) {"
-    " rateLimit { limit remaining resetAt }"
-    " repository(owner: $owner, name: $name) {"
-    " pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {"
-    " totalCount"
-    " nodes { number title url author { login } isDraft headRefName baseRefName"
+_GQL_PR_FIELDS = (
+    " number title url author { __typename login } state isDraft headRefName baseRefName"
     " updatedAt reviewDecision mergeable body"
     " closingIssuesReferences(first: 20) { nodes { number repository { nameWithOwner } } }"
     " commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
-    " } } } }"
 )
+
+CLOSED_PR_DAYS = 14
+
+
+def _open_prs_query(include_closed: bool) -> str:
+    """One query for the open PRs, who is asked to review them and, on request,
+    the recently closed ones (#706). `@me` covers team review requests."""
+    closed_var = ", $closed: String!" if include_closed else ""
+    closed = (
+        " closed: search(query: $closed, type: ISSUE, first: 50) {"
+        " issueCount nodes { ... on PullRequest {" + _GQL_PR_FIELDS + " } } }"
+    ) if include_closed else ""
+    return (
+        "query($owner: String!, $name: String!, $requested: String!" + closed_var + ") {"
+        " rateLimit { limit remaining resetAt }"
+        " viewer { login }"
+        " requested: search(query: $requested, type: ISSUE, first: 100) {"
+        " nodes { ... on PullRequest { number } } }"
+        + closed +
+        " repository(owner: $owner, name: $name) {"
+        " pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {"
+        " totalCount nodes {" + _GQL_PR_FIELDS + " } } } }"
+    )
+
 
 _CHECK_STATES = {"SUCCESS": "passing", "FAILURE": "failing", "ERROR": "failing",
                  "PENDING": "running", "EXPECTED": "running"}
@@ -634,7 +652,7 @@ def _closes_issues(node: dict, repo: str) -> list:
     return out
 
 
-def _normalize_pr(node: dict, repo: str) -> dict:
+def _normalize_pr(node: dict, repo: str, viewer: str = "", requested=()) -> dict:
     commits = (node.get("commits") or {}).get("nodes") or []
     rollup = ((commits[0] or {}).get("commit") or {}).get("statusCheckRollup") if commits else None
     return {
@@ -642,6 +660,10 @@ def _normalize_pr(node: dict, repo: str) -> dict:
         "title": node.get("title") or "",
         "url": node.get("url"),
         "author": (node.get("author") or {}).get("login"),
+        "author_is_bot": (node.get("author") or {}).get("__typename") == "Bot",
+        "state": (node.get("state") or "OPEN").lower(),
+        "mine": node.get("number") in requested
+                or bool(viewer) and (node.get("author") or {}).get("login") == viewer,
         "is_draft": bool(node.get("isDraft")),
         "head_ref": node.get("headRefName"),
         "base_ref": node.get("baseRefName"),
@@ -664,8 +686,9 @@ def _rate_limit_field(raw) -> Optional[dict]:
     return rate_limit.export_field(budget, False)
 
 
-def fetch_open_prs(repo: str) -> tuple:
-    """The 50 most recently updated OPEN pull requests of `repo`. Never raises.
+def fetch_open_prs(repo: str, include_closed: bool = False) -> tuple:
+    """The 50 most recently updated OPEN pull requests of `repo`, plus up to 50
+    merged or closed in the last CLOSED_PR_DAYS when asked. Never raises.
 
     Returns (result, None) on success, else (None, kind) with kind one of
     "config" (bad slug), "rate_limit" or "fetch" — a failure is never an empty
@@ -675,9 +698,16 @@ def fetch_open_prs(repo: str) -> tuple:
     if not _valid_repo(repo):
         return None, "config"
     owner, name = repo.split("/", 1)
+    scope = "repo:%s is:pr " % repo
+    argv = ["gh", "api", "graphql", "-f", "query=" + _open_prs_query(include_closed),
+            "-f", "owner=" + owner, "-f", "name=" + name,
+            "-f", "requested=" + scope + "is:open review-requested:@me"]
+    if include_closed:
+        since = datetime.now(timezone.utc) - timedelta(days=CLOSED_PR_DAYS)
+        argv += ["-f", "closed=%sis:closed closed:>=%s sort:updated-desc"
+                 % (scope, since.strftime("%Y-%m-%d"))]
     try:
-        proc = _gh_run(["gh", "api", "graphql", "-f", "query=" + _GQL_OPEN_PRS,
-                        "-f", "owner=" + owner, "-f", "name=" + name])
+        proc = _gh_run(argv)
         if _is_rate_limited(proc):
             return None, "rate_limit"
         data = json.loads(proc.stdout)
@@ -686,14 +716,22 @@ def fetch_open_prs(repo: str) -> tuple:
         if proc.returncode != 0 or data.get("errors"):
             return None, "fetch"
         conn = data["data"]["repository"]["pullRequests"]
-        prs = [_normalize_pr(n, repo) for n in conn["nodes"] if n]
+        viewer = (data["data"].get("viewer") or {}).get("login") or ""
+        requested = {n.get("number") for n in
+                     (data["data"].get("requested") or {}).get("nodes") or [] if n}
+        prs = [_normalize_pr(n, repo, viewer, requested) for n in conn["nodes"] if n]
         total = int(conn["totalCount"])
+        closed = data["data"]["closed"] if include_closed else {"nodes": [], "issueCount": 0}
+        prs += [_normalize_pr(n, repo, viewer) for n in closed["nodes"] if n]
+        closed_truncated = int(closed["issueCount"]) > len(closed["nodes"])
     except Exception:
         return None, "fetch"
     return {
         "prs": prs,
         "total_count": total,
         "truncated": total > len(conn["nodes"]),
+        "closed_days": CLOSED_PR_DAYS if include_closed else None,
+        "closed_truncated": closed_truncated,
         "github_rate_limit": _rate_limit_field(data["data"].get("rateLimit")),
     }, None
 

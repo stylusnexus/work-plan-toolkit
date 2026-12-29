@@ -203,6 +203,7 @@ A list of **open pull requests**, between Tracks and Plans, grouped by repo. It 
 - **Details.** Hover for the number, full title, author, branches, updated time and linked issues.
 - **Actions.** Click or press Enter to open on GitHub. Right-click a pull request for **Open** or **Copy Link**, or a repo for **Refresh PRs**, which reloads that repo only. The title bar has **Refresh**, which reloads all of them. There is no automatic polling.
 - **Limits.** The list holds the 50 most recently updated; a last row links to the rest on GitHub. While GitHub's rate limit is low, loaded rows stay and the view shows when it resumes.
+- **Filters.** The filter button in the view title can hide pull requests from bots, hide drafts, show only yours or those waiting on your review, and include those merged or closed in the last 14 days. The title line says what is listed. The choice is remembered. Filters apply to the 50 most recently updated open pull requests.
 - **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.
 
 ### Plans view

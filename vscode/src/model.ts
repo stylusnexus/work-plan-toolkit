@@ -213,6 +213,10 @@ export interface PullRequest {
   checks: "passing" | "failing" | "running" | null;
   mergeable: string;
   closes_issues: { repo: string; number: number }[];
+  /** Filter fields (#706); absent from an older CLI. */
+  state?: "open" | "merged" | "closed";
+  author_is_bot?: boolean;
+  mine?: boolean;
 }
 
 /** The `work-plan list-prs` answer (#663). */
@@ -222,6 +226,9 @@ export interface PrList {
   prs: PullRequest[];
   total_count: number;
   truncated: boolean;
+  /** Days of merged and closed PRs included; null when not asked for. */
+  closed_days?: number | null;
+  closed_truncated?: boolean;
   error: string | null;
   error_kind: "config" | "fetch" | "rate_limit" | null;
   github_rate_limit: GithubRateLimit | null;

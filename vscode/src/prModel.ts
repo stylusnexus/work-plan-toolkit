@@ -7,7 +7,7 @@ import type { ConfigRepo, PrList, PullRequest } from "./model.ts";
 
 export type PrStatus =
   | "Draft" | "Conflicts" | "Checks failing" | "Changes requested"
-  | "Checks running" | "Review needed" | "Checks passed" | "Open";
+  | "Checks running" | "Review needed" | "Checks passed" | "Open" | "Merged" | "Closed";
 
 /** Codicon per status (each a different shape) and sort rank (drafts last). */
 export const STATUS_META: Record<PrStatus, { icon: string; rank: number }> = {
@@ -19,10 +19,40 @@ export const STATUS_META: Record<PrStatus, { icon: string; rank: number }> = {
   "Checks passed": { icon: "pass", rank: 5 },
   "Open": { icon: "git-pull-request", rank: 6 },
   "Draft": { icon: "git-pull-request-draft", rank: 7 },
+  "Merged": { icon: "git-merge", rank: 8 },
+  "Closed": { icon: "git-pull-request-closed", rank: 9 },
 };
+
+/** What the view shows (#706). All off: every open pull request. */
+export interface PrFilters {
+  hideBots: boolean;
+  hideDrafts: boolean;
+  onlyMine: boolean;
+  includeClosed: boolean;
+}
+
+export const NO_PR_FILTERS: PrFilters = {
+  hideBots: false, hideDrafts: false, onlyMine: false, includeClosed: false,
+};
+
+export function prFiltersActive(f: PrFilters): boolean {
+  return f.hideBots || f.hideDrafts || f.onlyMine || f.includeClosed;
+}
+
+/** The line beside the view title, so the list never reads as something else. */
+export function prFilterSummary(f: PrFilters): string {
+  return [
+    f.includeClosed ? "open + merged/closed (14 days)" : "open only",
+    ...(f.hideBots ? ["no bots"] : []),
+    ...(f.hideDrafts ? ["no drafts"] : []),
+    ...(f.onlyMine ? ["mine + my reviews"] : []),
+  ].join(" · ");
+}
 
 /** One status word; first match wins. UNKNOWN mergeability is not a conflict. */
 export function prStatus(pr: PullRequest): PrStatus {
+  if (pr.state === "merged") return "Merged";
+  if (pr.state === "closed") return "Closed";
   if (pr.is_draft) return "Draft";
   if (pr.mergeable === "CONFLICTING") return "Conflicts";
   if (pr.checks === "failing") return "Checks failing";
@@ -93,6 +123,8 @@ export interface PrEntry {
   truncated: boolean;
   error: string | null;
   outdated: boolean;
+  closedDays?: number | null;
+  closedTruncated?: boolean;
 }
 
 export type PrRow =
@@ -100,7 +132,9 @@ export type PrRow =
   | { kind: "message"; text: string; icon: string; action?: "update" | "github" };
 
 /** The rows under a repo. `entry` is null only when a pause stopped the first load. */
-export function prRows(entry: PrEntry | null, pausedUntil: number | null): PrRow[] {
+export function prRows(
+  entry: PrEntry | null, pausedUntil: number | null, filters: PrFilters = NO_PR_FILTERS,
+): PrRow[] {
   if (!entry) {
     const text = pausedUntil === null ? "Pull requests not loaded. Use Refresh." : prPausedNote(pausedUntil);
     return [{ kind: "message", text, icon: "clock" }];
@@ -112,16 +146,39 @@ export function prRows(entry: PrEntry | null, pausedUntil: number | null): PrRow
   if (entry.error) {
     rows.push({ kind: "message", text: `Could not load pull requests: ${entry.error}`, icon: "error" });
   }
-  rows.push(...sortPrs(entry.prs).map((pr): PrRow => ({ kind: "pr", pr })));
+  // An older CLI sends no filter fields: say so rather than filter on nothing.
+  const lacksFields =
+    ((filters.hideBots || filters.onlyMine) && entry.prs.some((p) => p.mine === undefined)) ||
+    (filters.includeClosed && !entry.error && !entry.closedDays);
+  if (lacksFields) {
+    rows.push({ kind: "message", text: "Update work-plan to use these filters", icon: "arrow-up", action: "update" });
+  }
+  const shown = entry.prs.filter(
+    (p) =>
+      !(filters.hideBots && p.author_is_bot) &&
+      !(filters.hideDrafts && p.is_draft) &&
+      !(filters.onlyMine && p.mine === false),
+  );
+  const hidden = entry.prs.length - shown.length;
+  rows.push(...sortPrs(shown).map((pr): PrRow => ({ kind: "pr", pr })));
+  if (hidden > 0) {
+    rows.push({ kind: "message", text: `${hidden} hidden by filters`, icon: "filter" });
+  }
   if (entry.truncated) {
     rows.push({
       kind: "message",
-      text: `Showing ${entry.prs.length} of ${entry.total}. See all on GitHub`,
+      text: `${hidden > 0 ? "Loaded" : "Showing"} ${entry.prs.filter((p) => !p.state || p.state === "open").length} of ${entry.total} open. See all on GitHub`,
       icon: "link-external",
       action: "github",
     });
   }
-  if (rows.length === 0) rows.push({ kind: "message", text: "No open pull requests.", icon: "pass" });
+  if (entry.closedTruncated) {
+    rows.push({ kind: "message", text: "More merged or closed on GitHub", icon: "link-external", action: "github" });
+  }
+  if (rows.length === 0) {
+    const text = filters.includeClosed ? "No pull requests." : "No open pull requests.";
+    rows.push({ kind: "message", text, icon: "pass" });
+  }
   return rows;
 }
 
@@ -197,6 +254,7 @@ export class PrStore {
     const held = this.entries.get(repoKey);
     const failed = (error: string): PrEntry => ({
       prs: held?.prs ?? [], total: held?.total ?? 0, truncated: held?.truncated ?? false,
+      closedDays: held?.closedDays, closedTruncated: held?.closedTruncated,
       error, outdated: false,
     });
     try {
@@ -208,7 +266,10 @@ export class PrStore {
       this.ownPause = until;
       if (res.error_kind === "rate_limit" && until !== null) return null;
       if (res.error) return failed(res.error);
-      return { prs: res.prs, total: res.total_count, truncated: res.truncated, error: null, outdated: false };
+      return {
+        prs: res.prs, total: res.total_count, truncated: res.truncated, error: null, outdated: false,
+        closedDays: res.closed_days, closedTruncated: res.closed_truncated,
+      };
     } catch (err: unknown) {
       return failed(err instanceof Error ? err.message : String(err));
     }

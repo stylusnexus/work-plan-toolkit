@@ -321,8 +321,10 @@ export async function listRepoOpenIssues(
  * the installed CLI has no list-prs. A structured failure (error set) is
  * returned even on a non-zero exit; anything else throws CliError.
  */
-export async function listPrs(run: CliRunner, repoKey: string): Promise<PrList | "outdated"> {
-  const args = ["list-prs", `--repo=${repoKey}`, "--json"];
+export async function listPrs(
+  run: CliRunner, repoKey: string, includeClosed = false,
+): Promise<PrList | "outdated"> {
+  const args = ["list-prs", `--repo=${repoKey}`, "--json", ...(includeClosed ? ["--include-closed"] : [])];
   const result = await run(args);
   if (result.code !== 0 && /unknown subcommand 'list-prs'/.test(result.stderr)) return "outdated";
 
