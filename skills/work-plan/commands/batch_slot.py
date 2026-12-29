@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 from lib.config import load_config, ConfigError
 from lib.tracks import discover_tracks, find_track_by_name, parse_track_repo_arg, AmbiguousTrackError
@@ -130,23 +131,41 @@ def run(args: list[str]) -> int:
     skipped: list[int] = []
     slotted: list[int] = []
 
+    pending: list[int] = []
     for issue_num in issue_nums:
-        if issue_num in issues or (as_reference and issue_num in references):
+        already = issue_num in issues or (as_reference and issue_num in references)
+        # With --move, an issue already here may still need to leave its old
+        # track (#708).
+        if already and not (
+            do_move
+            and _find_prior_owners(issue_num, target.repo, target.name, tracks)
+        ):
             skipped.append(issue_num)
             continue
+        pending.append(issue_num)
 
+    # One gh call per issue: run them side by side so a big batch stays quick.
+    def _view_milestone(num: int):
+        try:
+            return subprocess.run(
+                ["gh", "issue", "view", str(num),
+                 "--repo", target.repo, "--json", "milestone"],
+                capture_output=True, text=True,
+            )
+        except OSError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        views = list(pool.map(_view_milestone, pending))
+
+    for issue_num, proc in zip(pending, views):
         # Milestone mismatch check (non-blocking warning). Never let gh being
         # absent/odd crash the command — it's advisory and sits before the write.
         # Applies to both ownership slots and references: it isn't about
         # ownership, it's flagging a milestone gap the user should know about
         # either way.
         try:
-            proc = subprocess.run(
-                ["gh", "issue", "view", str(issue_num),
-                 "--repo", target.repo, "--json", "milestone"],
-                capture_output=True, text=True,
-            )
-            if proc.returncode == 0:
+            if proc is not None and proc.returncode == 0:
                 info = json.loads(proc.stdout)
                 m = info.get("milestone", {})
                 if (
@@ -159,7 +178,7 @@ def run(args: list[str]) -> int:
                         f" '{target.meta.get('milestone_alignment')}'.",
                         file=notes,
                     )
-        except (OSError, json.JSONDecodeError):
+        except json.JSONDecodeError:
             pass
 
         if as_reference:

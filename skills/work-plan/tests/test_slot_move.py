@@ -56,6 +56,16 @@ class SlotMoveTest(unittest.TestCase):
             rc = slot.run(args)
         return rc, mw
 
+    def test_move_cleans_old_track_when_already_in_target(self):
+        """An earlier add-only slot leaves the issue in both tracks; re-running
+        with --move must finish the job, not stop at "already in track"."""
+        old = _track(name="old", repo="ok/ok", issues=[7])
+        target = _track(name="alpha", repo="ok/ok", issues=[7])
+        rc, _ = self._drive(tracks=[old, target], args=["7", "alpha", "--move"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(old.meta["github"]["issues"], [])
+        self.assertEqual(target.meta["github"]["issues"], [7])
+
     def test_no_prior_ownership_writes_only_target(self):
         target = _track(name="alpha", repo="ok/ok", issues=[])
         rc, mw = self._drive(tracks=[target], args=["100", "alpha"])
