@@ -288,3 +288,19 @@ describe("PR filters (#706)", () => {
     );
   });
 });
+
+describe("merged and closed toggle (#706)", () => {
+  const held = { prs: [pr(), pr({ number: 2, state: "merged" })], total: 1, truncated: false,
+    error: null, outdated: false, closedDays: 14, closedTruncated: true };
+
+  test("off drops held merged rows before the refetch lands", () => {
+    const out = prRows(held, null, NO_PR_FILTERS);
+    assert.deepEqual(out.map((r) => (r.kind === "pr" ? r.pr.number : r.text)), [1]);
+  });
+
+  test("on does not ask for an update while the open-only list is still held", () => {
+    const open = { ...held, prs: [pr()], closedDays: null, closedTruncated: false };
+    const out = prRows(open, null, { ...NO_PR_FILTERS, includeClosed: true });
+    assert.deepEqual(out.map((r) => r.kind), ["pr"]);
+  });
+});

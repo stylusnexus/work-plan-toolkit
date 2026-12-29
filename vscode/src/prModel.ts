@@ -149,17 +149,19 @@ export function prRows(
   // An older CLI sends no filter fields: say so rather than filter on nothing.
   const lacksFields =
     ((filters.hideBots || filters.onlyMine) && entry.prs.some((p) => p.mine === undefined)) ||
-    (filters.includeClosed && !entry.error && !entry.closedDays);
+    (filters.includeClosed && !entry.error && entry.closedDays === undefined);
   if (lacksFields) {
     rows.push({ kind: "message", text: "Update work-plan to use these filters", icon: "arrow-up", action: "update" });
   }
-  const shown = entry.prs.filter(
+  // Rows held from before the filter was turned off are not listed (or counted).
+  const listed = entry.prs.filter((p) => filters.includeClosed || !p.state || p.state === "open");
+  const shown = listed.filter(
     (p) =>
       !(filters.hideBots && p.author_is_bot) &&
       !(filters.hideDrafts && p.is_draft) &&
       !(filters.onlyMine && p.mine === false),
   );
-  const hidden = entry.prs.length - shown.length;
+  const hidden = listed.length - shown.length;
   rows.push(...sortPrs(shown).map((pr): PrRow => ({ kind: "pr", pr })));
   if (hidden > 0) {
     rows.push({ kind: "message", text: `${hidden} hidden by filters`, icon: "filter" });
@@ -172,7 +174,7 @@ export function prRows(
       action: "github",
     });
   }
-  if (entry.closedTruncated) {
+  if (filters.includeClosed && entry.closedTruncated) {
     rows.push({ kind: "message", text: "More merged or closed on GitHub", icon: "link-external", action: "github" });
   }
   if (rows.length === 0) {

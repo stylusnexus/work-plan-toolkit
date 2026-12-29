@@ -195,6 +195,18 @@ class ListPrsFilterFieldsTest(unittest.TestCase):
         self.assertFalse(out["closed_truncated"])
         self.assertTrue(any("is:closed closed:>=" in a for a in gh.call_args[0][0]))
 
+    def test_renamed_repo_searches_under_its_new_name(self):
+        payload = json.loads(_filter_payload([_node(1)], closed=[]))
+        payload["data"]["repository"]["nameWithOwner"] = "new/name"
+        _, _, gh = _run(ARGS + ["--include-closed"], _proc(json.dumps(payload)))
+        self.assertEqual(gh.call_count, 2)
+        self.assertTrue(any(a.startswith("closed=repo:new/name ") for a in gh.call_args[0][0]))
+
+    def test_a_reopened_pull_request_is_listed_once(self):
+        _, out, _ = _run(ARGS + ["--include-closed"], _proc(_filter_payload(
+            [_node(1)], closed=[_node(1, state="CLOSED"), _node(2, state="MERGED")])))
+        self.assertEqual([p["number"] for p in out["prs"]], [1, 2])
+
     def test_closed_is_not_asked_for_by_default(self):
         _, _, gh = _run(ARGS, _proc(_filter_payload([_node(1)], closed=None)))
         self.assertFalse(any("is:closed" in a for a in gh.call_args[0][0]))

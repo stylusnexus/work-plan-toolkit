@@ -625,6 +625,7 @@ def _open_prs_query(include_closed: bool) -> str:
         " nodes { ... on PullRequest { number } } }"
         + closed +
         " repository(owner: $owner, name: $name) {"
+        " nameWithOwner"
         " pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {"
         " totalCount nodes {" + _GQL_PR_FIELDS + " } } } }"
     )
@@ -715,6 +716,11 @@ def fetch_open_prs(repo: str, include_closed: bool = False) -> tuple:
             return None, "rate_limit"
         if proc.returncode != 0 or data.get("errors"):
             return None, "fetch"
+        # `repository` follows a rename but `repo:` search does not: ask again
+        # under the new name rather than list nothing.
+        real = data["data"]["repository"].get("nameWithOwner") or repo
+        if real.lower() != repo.lower():
+            return fetch_open_prs(real, include_closed)
         conn = data["data"]["repository"]["pullRequests"]
         viewer = (data["data"].get("viewer") or {}).get("login") or ""
         requested = {n.get("number") for n in
@@ -722,7 +728,10 @@ def fetch_open_prs(repo: str, include_closed: bool = False) -> tuple:
         prs = [_normalize_pr(n, repo, viewer, requested) for n in conn["nodes"] if n]
         total = int(conn["totalCount"])
         closed = data["data"]["closed"] if include_closed else {"nodes": [], "issueCount": 0}
-        prs += [_normalize_pr(n, repo, viewer) for n in closed["nodes"] if n]
+        # The search index lags: a just-reopened PR can be in both lists.
+        listed = {p["number"] for p in prs}
+        prs += [_normalize_pr(n, repo, viewer) for n in closed["nodes"]
+                if n and n.get("number") not in listed]
         closed_truncated = int(closed["issueCount"]) > len(closed["nodes"])
     except Exception:
         return None, "fetch"
