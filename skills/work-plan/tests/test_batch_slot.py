@@ -387,5 +387,14 @@ class BatchSlotTest(unittest.TestCase):
         self.assertEqual(rc, 0)
 
 
+class BatchMoveAlreadyInTargetTest(unittest.TestCase):
+    def test_move_cleans_old_track_when_already_in_target(self):
+        old = _track(name="old", issues=[7, 8])
+        target = _track(name="alpha", issues=[7])
+        _drive(["7", "8", "alpha", "--move"], tracks=[old, target])
+        self.assertEqual(old.meta["github"]["issues"], [])
+        self.assertEqual(sorted(target.meta["github"]["issues"]), [7, 8])
+
+
 if __name__ == "__main__":
     unittest.main()
