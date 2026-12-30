@@ -315,8 +315,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.28.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.29.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.29.0** — **Filter pull requests, and move issues reliably.** The Pull Requests view can hide bots and drafts, show only yours, or include those closed in the last 14 days. Moving an issue now removes it from its old track, and agents slot many issues in one command. Update the CLI to get these changes.
 - **v0.28.1** — **Shared-plan actions match how the repo is set up.** On a repo that keeps its shared plan in the normal checkout, **Sync Shared Plan** and **Take Tracks Local-Only** no longer appear, and **Publish to Team** says how to share the track by hand. Messages there no longer suggest `plan-branch init`. Update the CLI to get these changes.
 - **v0.28.0** — **Act on several plans at once.** Select plans and confirm one verdict for all of them, or undo confirmations, baselines, acknowledgments and archiving together. Right-click a repo in Plans and choose **Refresh Plans** to rescan that repo. Stamp Baseline skips plans it cannot watch. Update the CLI so `plan-baseline` refuses them too.
 - **v0.27.1** — **Work Plan waits for a project folder.** Empty windows show an open-folder prompt. With automatic repo focus on, Tracks waits for the first lookup before showing repository rows. The feature guide includes new screenshots and Critical Path copy examples.

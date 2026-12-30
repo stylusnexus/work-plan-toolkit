@@ -6,6 +6,26 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.29.0] - 2026-12-29
+
+These changes need an updated CLI.
+
+### Added
+
+- **Filter the Pull Requests view.** Use the filter button to hide bot pull
+  requests or drafts, show only yours and those waiting for your review, or
+  include pull requests closed or merged in the last 14 days. The view keeps
+  your choice.
+
+### Fixed
+
+- Moving an issue that was already in the target track now removes it from its
+  old track.
+- `batch-slot` looks up milestones several at a time, so large batches finish
+  sooner.
+- The `/work-plan` skill now tells agents to slot or move many issues in one
+  command.
+
 ## [0.28.1] - 2026-12-27
 
 ### Fixed
