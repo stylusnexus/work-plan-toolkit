@@ -364,6 +364,10 @@ See the [complete clipboard outputs](vscode/README.md#full-map-and-critical-path
 
 ![Pull Requests view showing checks and review status for an example repo](vscode/media/screenshots/pull-requests.png)
 
+![The Filter Pull Requests checklist with bot pull requests hidden and merged and closed ones included](vscode/media/screenshots/pr-filter-picker.png)
+
+![Pull Requests view with filters on, showing merged and closed rows and one hidden pull request](vscode/media/screenshots/pr-filtered.png)
+
 Install it from either registry:
 
 - **VS Code Marketplace:** Extensions view → search **"Work Plan"** (publisher `stylusnexus`), or `code --install-extension stylusnexus.work-plan-viewer`.

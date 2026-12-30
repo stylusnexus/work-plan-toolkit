@@ -24,6 +24,10 @@ The viewer calls CLI commands such as `export --json` and `list-prs --json` to r
 - A **Pull Requests** view between Tracks and Plans: each repo's open pull requests with one status word per row, read-only ([details](#pull-requests-view)). Right-click a repo and choose **Refresh PRs** to reload just that repo.
 
   ![Example Pull Requests view showing checks, review status, and drafts](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pull-requests.png)
+
+  ![The Filter Pull Requests checklist with bot pull requests hidden and merged and closed ones included](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pr-filter-picker.png)
+
+  ![Pull Requests view with filters on, showing merged and closed rows and one hidden pull request](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pr-filtered.png)
 - **Pull the shared plan.** On a repo with a plan branch, right-click it → **Sync Shared Plan** to fetch teammates' plan changes, or turn on a timed pull (off by default, `workPlan.sharedPlanSyncInterval`). Both fast-forward the plan branch only.
 
 **Act** — every action runs the CLI under the hood:
