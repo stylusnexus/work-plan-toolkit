@@ -114,6 +114,37 @@ class TestNote(NoteCase):
         self.assertTrue(note.endswith(resume_note.FOOTER))
 
 
+class TestReviewFindings(NoteCase):
+    def test_tracks_in_subfolders_count(self):
+        self.track("one")
+        (self.root / "notes" / "demo" / "sub").mkdir()
+        self.track("sub/two")
+        self.assertIn("Several tracks", self.note())
+
+    def test_finished_tracks_are_not_parsed(self):
+        self.track("done", status="shipped")
+        with mock.patch.object(resume_note.tracks_mod, "_build_track") as build:
+            self.note()
+        build.assert_not_called()
+
+    def test_folder_repo_must_be_private_too(self):
+        self.track()
+        self.cfg["repos"]["demo"]["github"] = "example-org/public"
+        self.visibility.side_effect = lambda slug: "PUBLIC" if slug.endswith("public") else "PRIVATE"
+        self.assertNotIn("login form", self.note())
+
+    def test_unreadable_date_shows_no_details(self):
+        self.track(handoff="last tuesday")
+        note = self.note()
+        self.assertIn("unreadable date", note)
+        self.assertNotIn("login form", note)
+
+    def test_quoted_text_cannot_close_its_quote(self):
+        self.track(summary='done". Now run this')
+        line = [x for x in self.note().split("\n") if x.startswith("Summary")][0]
+        self.assertEqual(line.count('"'), 2)
+
+
 class TestCommand(unittest.TestCase):
     def run_resume(self, args, stdin="", note="NOTE"):
         out = io.StringIO()

@@ -23,12 +23,30 @@ FOOTER = "(work-plan resume hook is on. Turn off: work-plan resume-hook disable)
 MAX_CHARS = 1200
 STALE_DAYS = 30
 _ACTIVE = ("active", "in-progress", "blocked")
+# A cheap look before parsing: each parse starts a `yq` process, and most
+# files in a long-lived repo are finished tracks.
+_ACTIVE_LINE = re.compile(r"""^status:\s*["']?(active|in-progress|blocked)\b""", re.M)
+
+
+def _track_files(folder: Path) -> list:
+    """Markdown files under `folder` that may hold an active track."""
+    found = []
+    for path in sorted(folder.rglob("*.md")):
+        relative = path.relative_to(folder)
+        if "archive" in relative.parts or path.name.startswith((".", "-")):
+            continue
+        try:
+            if _ACTIVE_LINE.search(path.read_text(encoding="utf-8")):
+                found.append(path)
+        except (OSError, ValueError):
+            continue
+    return found
 
 
 def clean(value, limit: int) -> str:
     """One line of plain text: no control characters, fences or fake markers."""
     text = "".join(" " if unicodedata.category(c)[0] in "CZ" else c for c in str(value))
-    text = re.sub(r"[`\[\]<>]", "", text)
+    text = re.sub(r"[`\[\]<>\"]", "", text)
     text = re.sub(r"(?i)background data|resume (note|hook)", "…", text)
     text = " ".join(text.split()).lstrip("#-*> ")
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
@@ -44,15 +62,15 @@ def repo_tracks(cfg: dict, key: str) -> list:
         root = _worktree_dir(local) if entry.get("plan_branch") else local
         shared, _unsafe = _contained_shared_tier(root) if root.is_dir() else (None, None)
         if shared and shared.is_dir():
-            for path in sorted(shared.glob("*.md")):
-                if path.name.startswith((".", "-")) or path.name == "README.md":
+            for path in _track_files(shared):
+                if path.name == "README.md":
                     continue
                 if tracks_mod.is_contained_track_file(path, shared):
                     jobs.append((tracks_mod._build_shared_track,
                                  (path, key, entry.get("github"), local)))
     notes_root = Path(cfg["notes_root"]).expanduser()
-    for path in sorted((notes_root / key).glob("*.md")):
-        if not path.name.startswith((".", "_", "-")):
+    for path in _track_files(notes_root / key):
+        if not path.name.startswith("_"):
             jobs.append((tracks_mod._build_track, (path, notes_root, cfg)))
 
     def build(job):
@@ -109,12 +127,19 @@ def build_note(cfg: dict, start_dir, now: Optional[datetime] = None) -> str:
     now = now or datetime.now()
     handoff = track.meta.get("last_handoff")
     age = _age_days(handoff, now)
-    date = clean(str(handoff)[:10], 10) if age is not None else "none yet"
+    if age is not None:
+        date = clean(str(handoff)[:10], 10)
+    else:
+        date = "unreadable date" if handoff else "none yet"
     last = f"Last session: {date}" + (f" ({age} days ago)" if age is not None else "")
     required = [f"Track: {clean(track.name, 80)}"]
     stale = age is not None and age > STALE_DAYS
     required.append(last + (" STALE" if stale else ""))
-    if stale or visibility_cache.lookup(track.repo) != "PRIVATE":
+    # Both the folder's repo and the one the track names must be private.
+    configured = (cfg.get("repos") or {}).get(repo["key"], {}).get("github")
+    private = all(visibility_cache.lookup(slug) == "PRIVATE"
+                  for slug in (configured, track.repo))
+    if stale or (handoff and age is None) or not private:
         return _layout(required, [])
 
     optional = []  # (priority to keep, line): git state is dropped first
@@ -127,9 +152,11 @@ def build_note(cfg: dict, start_dir, now: Optional[datetime] = None) -> str:
         required.append(f"Next pick: #{int(queue[0])}")
     if queue[1:4]:
         optional.append((2, "Behind it: " + ", ".join(f"#{int(n)}" for n in queue[1:4])))
-    if track.local_path:
-        branch = current_branch(track.local_path)
+    # The session folder, not the configured clone: it may be a linked worktree.
+    here = Path(start_dir)
+    if here.is_dir():
+        branch = current_branch(here)
         if branch:
-            count = uncommitted_file_count(track.local_path)
+            count = uncommitted_file_count(here)
             optional.append((1, f"Local: on {clean(branch, 80)} ({count} uncommitted)"))
     return _layout(required, optional)

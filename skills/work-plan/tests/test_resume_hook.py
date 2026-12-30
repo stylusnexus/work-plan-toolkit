@@ -68,9 +68,43 @@ class HookCase(unittest.TestCase):
         self.assertEqual(resume_hook.disable(), "edited")
         self.assertEqual(self.read()["hooks"]["SessionStart"], [edited])
 
+    def test_a_wrapper_or_other_script_counts_as_edited(self):
+        for key, value in (("command", "/my/wrapper.sh"), ("script", "/my/other.py")):
+            edited = resume_hook.entry()
+            if key == "command":
+                edited["hooks"][0]["command"] = value
+            else:
+                edited["hooks"][0]["args"][0] = value
+            self.write({"hooks": {"SessionStart": [edited]}})
+            self.assertEqual(resume_hook.disable(), "edited")
+            self.assertEqual(resume_hook.enable(), "edited")
+
+    def test_disable_keeps_the_copy_made_before_enable(self):
+        self.write({"model": "x"})
+        resume_hook.enable()
+        resume_hook.disable()
+        backup = self.path.with_name("settings.json.work-plan-backup")
+        self.assertEqual(json.loads(backup.read_text(encoding="utf-8")), {"model": "x"})
+
+    def test_unsaveable_text_leaves_the_file_and_no_temp(self):
+        text = '{"note": "\\ud83d"}'
+        self.path.write_text(text, encoding="utf-8")
+        with self.assertRaises(resume_hook.SettingsError):
+            resume_hook.enable()
+        self.assertEqual(self.path.read_text(encoding="utf-8"), text)
+        self.assertEqual(list(self.path.parent.glob("*.tmp")), [])
+
+    @unittest.skipIf(os.name == "nt", "symlinks need privileges on Windows")
+    def test_a_dangling_link_stays_a_link(self):
+        real = self.path.parent / "dotfiles.json"
+        self.path.symlink_to(real)
+        resume_hook.enable()
+        self.assertTrue(self.path.is_symlink())
+        self.assertTrue(real.is_file())
+
     def test_an_old_script_path_is_replaced_not_duplicated(self):
         old = resume_hook.entry()
-        old["hooks"][0]["args"][0] = "/gone/work_plan.py"
+        old["hooks"][0]["args"][0] = "/gone/skill/work_plan.py"
         self.write({"hooks": {"SessionStart": [old]}})
         self.assertEqual(resume_hook.state(), "stale")
         self.assertEqual(resume_hook.enable(), "enabled")

@@ -33,14 +33,20 @@ def _is_ours(hook) -> bool:
 
 
 def _is_unedited(group: dict) -> bool:
-    """Ours as written. The interpreter and script paths may differ (upgrades)."""
+    """Ours as written. An upgrade may move python or the script, not rename them."""
     hooks = group.get("hooks")
     if set(group) != {"matcher", "hooks"} or group["matcher"] != MATCHER or len(hooks) != 1:
         return False
     hook = hooks[0]
     return (set(hook) == {"type", "command", "args", "timeout"}
             and hook["type"] == "command" and hook["timeout"] == TIMEOUT
-            and hook["args"][1:] == ARGS)
+            and hook["args"][1:] == ARGS
+            and _basename(hook["command"]).startswith(("python", "pypy"))
+            and _basename(hook["args"][0]) == "work_plan.py")
+
+
+def _basename(value) -> str:
+    return str(value).replace("\\", "/").rsplit("/", 1)[-1].lower()
 
 
 def _read(path: Path) -> dict:
@@ -77,19 +83,28 @@ def state() -> str:
     return "on" if Path(hook["args"][0]).is_file() else "stale"
 
 
-def _write(path: Path, data: dict) -> None:
-    target = path.resolve() if path.exists() else path
+def _write(path: Path, data: dict, backup_suffix: str) -> None:
+    try:
+        payload = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    except UnicodeEncodeError:
+        raise SettingsError(f"{path} holds text that cannot be saved as UTF-8. "
+                            "Nothing was changed.")
+    # resolve() also follows a symlink whose target does not exist yet.
+    target = path.resolve()
     target.parent.mkdir(parents=True, exist_ok=True)
     mode = 0o600
     if target.exists():
-        shutil.copy2(target, target.with_name(target.name + ".work-plan-backup"))
+        shutil.copy2(target, target.with_name(target.name + backup_suffix))
         mode = target.stat().st_mode & 0o777
     fd, tmp = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        json.dump(data, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
-    os.chmod(tmp, mode)
-    os.replace(tmp, target)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+        os.chmod(tmp, mode)
+        os.replace(tmp, target)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
 
 
 def enable() -> str:
@@ -104,7 +119,7 @@ def enable() -> str:
         return "unchanged"
     kept = [g for g in _groups(data) if g not in mine]
     data.setdefault("hooks", {})["SessionStart"] = [*kept, wanted]
-    _write(path, data)
+    _write(path, data, ".work-plan-backup")
     return "enabled"
 
 
@@ -124,5 +139,5 @@ def disable() -> str:
         del data["hooks"]["SessionStart"]
         if not data["hooks"]:
             del data["hooks"]
-    _write(path, data)
+    _write(path, data, ".work-plan-backup-before-disable")
     return "disabled"

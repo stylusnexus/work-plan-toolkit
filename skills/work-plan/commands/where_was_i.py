@@ -52,7 +52,8 @@ def _resume(hook: bool) -> int:
             return 0
         start = Path.cwd()
         if hook and not sys.stdin.isatty():
-            payload = json.loads(sys.stdin.read() or "{}")
+            raw = getattr(sys.stdin, "buffer", None)  # Claude Code sends UTF-8
+            payload = json.loads((raw.read().decode("utf-8") if raw else sys.stdin.read()) or "{}")
             start = Path(payload.get("cwd") or start)
         note = build_note(load_config(), start)
         if note and hook:
@@ -61,7 +62,8 @@ def _resume(hook: bool) -> int:
                 "hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": note}}))
         elif note:
-            print(note)
+            encoding = sys.stdout.encoding or "utf-8"
+            print(note.encode(encoding, "replace").decode(encoding))
     except Exception:
         pass
     return 0
