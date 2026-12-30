@@ -163,6 +163,43 @@ class CloseIssueVerifyTest(unittest.TestCase):
         close.assert_not_called()
         self.assertIn("timed out", err)
 
+    def test_misplaced_or_misspelled_verify_closes_nothing(self):
+        for args in (["--repo=o/r", "--", "5", "--verify", "false"],
+                     ["--repo=o/r", "--", "5", "--verify=false"],
+                     ["--repo=o/r", "5", "--verfy=false"]):
+            with mock.patch("commands.close_issue.github_state.close_issue") as close, \
+                 mock.patch("commands.close_issue.config_mod.load_config",
+                            return_value={"repos": {}}), \
+                 redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                self.assertEqual(close_issue.run(args), 2, args)
+            close.assert_not_called()
+
+    def test_shell_operators_are_refused_not_passed_along(self):
+        ok = self.script("print(1)")
+        for check in (f"{ok} && false", f"{ok}; false", f"{ok} | false",
+                      f"{ok}\nfalse", f"{ok} > out"):
+            code, _, err, close = self._drive(check)
+            self.assertEqual(code, 1, check)
+            close.assert_not_called()
+            self.assertIn("stays open", err)
+
+    def test_backticks_do_not_break_the_comment(self):
+        check = self.script("print('`')")
+        _, _, _, close = self._drive(check)
+        self.assertEqual(close.call_args.kwargs["comment"],
+                         f"Verified: `` {check} `` (exit 0)")
+
+    @unittest.skipIf(sys.platform == "win32", "process groups are POSIX")
+    def test_a_background_child_does_not_outlive_the_check(self):
+        import os, tempfile, time
+        from lib.verify_command import run_check
+        with tempfile.TemporaryDirectory() as tmp:
+            code, tail = run_check("sh -c 'sleep 30 & echo $!'", Path(tmp))
+        self.assertEqual(code, 0)
+        time.sleep(0.2)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(int(tail), 0)
+
     def test_missing_program_leaves_it_open(self):
         code, _, err, close = self._drive("no-such-program-here")
         self.assertEqual(code, 1)

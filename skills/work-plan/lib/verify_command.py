@@ -4,6 +4,7 @@ import shlex
 import signal
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -16,26 +17,45 @@ class VerifyError(Exception):
     """The command could not be started."""
 
 
+_OPERATORS = set("();<>|&")
+
+
 def _argv(command: str):
-    # Windows takes the whole string: shlex would eat its backslashes.
-    if os.name == "nt":
-        return command
+    # No shell runs this, so `a && b` would pass `&&` and `b` to `a` and could
+    # report success for a check that never ran. Refuse instead.
+    if "\n" in command or "\r" in command:
+        raise VerifyError("the command has a line break")
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    lexer.commenters = ""
     try:
-        return shlex.split(command)
+        for token in lexer:
+            if token and set(token) <= _OPERATORS:
+                raise VerifyError(
+                    f"no shell runs the command, so {token!r} would not work. "
+                    "Put the check in a script, or use sh -c '...'")
+        # Windows takes the whole string: shlex would eat its backslashes.
+        return command if os.name == "nt" else shlex.split(command)
     except ValueError as error:
         raise VerifyError(f"cannot read the command: {error}")
 
 
-def _stop(process) -> None:
-    """Stop the command and, on POSIX, everything it started."""
+def _kill_tree(process) -> None:
+    """Stop the command and whatever it started. Safe after it has exited."""
     try:
-        if os.name == "nt":
-            process.kill()
-        else:
+        if os.name != "nt":
             os.killpg(process.pid, signal.SIGKILL)
-    except OSError:
+        elif process.poll() is None:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                           capture_output=True, timeout=30)
+            process.kill()
+    except (OSError, subprocess.SubprocessError):
         pass
     process.wait()
+
+
+def _interrupt(signum, frame):
+    raise SystemExit(128 + signum)
 
 
 def _tail(handle) -> str:
@@ -52,18 +72,24 @@ def run_check(command: str, cwd: Path, timeout: int = TIMEOUT_SECONDS) -> tuple:
         raise VerifyError("the command is empty")
     # A file, not a pipe: a child that outlives the command cannot stall us.
     with tempfile.TemporaryFile() as output:
+        # Turn SIGTERM into an exception, so the check is stopped with us.
+        main = threading.current_thread() is threading.main_thread()
+        previous = signal.signal(signal.SIGTERM, _interrupt) if main else None
         try:
-            process = subprocess.Popen(
-                argv, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=output,
-                stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
-        except (OSError, ValueError) as error:
-            raise VerifyError(f"cannot run the command: {error}")
-        code: Optional[int] = None
-        try:
-            code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            _stop(process)
-        except BaseException:
-            _stop(process)
-            raise
+            try:
+                process = subprocess.Popen(
+                    argv, cwd=str(cwd), stdin=subprocess.DEVNULL, stdout=output,
+                    stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+            except (OSError, ValueError) as error:
+                raise VerifyError(f"cannot run the command: {error}")
+            code: Optional[int] = None
+            try:
+                code = process.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                pass
+            finally:
+                _kill_tree(process)
+        finally:
+            if previous is not None:
+                signal.signal(signal.SIGTERM, previous)
         return code, _tail(output)

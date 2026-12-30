@@ -87,10 +87,15 @@ def _verify(command: str, slug: str, number: int, cfg: dict, confirm) -> tuple:
     if code != 0:
         why = f"timed out after {TIMEOUT_SECONDS}s" if code is None else f"exit {code}"
         if tail:
-            print(tail)
+            encoding = sys.stdout.encoding or "utf-8"
+            print(tail.encode(encoding, "replace").decode(encoding))
         print(f"ERROR: check failed ({why}). {slug}#{number} stays open.", file=sys.stderr)
         return 1, None
-    return 0, f"Verified: `{command}` (exit 0)"
+    fence = "`"
+    while fence in command:
+        fence += "`"
+    pad = " " if len(fence) > 1 else ""
+    return 0, f"Verified: {fence}{pad}{command}{pad}{fence} (exit 0)"
 
 
 def run(args: list) -> int:
@@ -105,6 +110,11 @@ def run(args: list) -> int:
               "[--reason=completed|not_planned] [--comment=<text>] "
               "[--verify \"<cmd>\"] -- <number>",
               file=sys.stderr)
+        return 2
+    # Anything extra may be a misplaced or misspelled --verify. Never close past it.
+    if len(positional) > 1:
+        print(f"ERROR: unexpected {' '.join(positional[1:])!r}. Flags go before `--`. "
+              "Nothing was closed.", file=sys.stderr)
         return 2
     try:
         number = int(positional[0])
