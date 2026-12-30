@@ -6,6 +6,26 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.30+d78da70 — 2026-12-30 (#721)
+
+feat: start agents from a track, verified close
+
+Releases extension 0.30.0 and the npm CLI.
+
+- **Start in Agent:** right-click a track and open it in Claude CLI, Claude Code App, Codex CLI or Codex App, with its summary ready and not sent.
+- **Resume note:** `resume-hook enable` adds a short note about where you left off when a Claude Code session starts. Off by default.
+- **Close with a check:** `close-issue --verify` closes an issue only if your command passes.
+- The store listing, README and website pages are broken up for easier reading.
+
+Ships #594
+Ships #595
+Ships #715
+Ships #718
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjas3Ky9AtnzYZCnZ5eBr
+
 ## 2026.12.30+bc8b667 — 2026-12-30 (#714)
 
 chore(deps): bump minimatch from 11.0.13 to 11.0.31 in /vscode

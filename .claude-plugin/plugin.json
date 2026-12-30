@@ -1,6 +1,6 @@
 {
   "name": "work-plan",
-  "version": "2026.12.30+bc8b667",
+  "version": "2026.12.30+d78da70",
   "description": "Track-aware daily planning over GitHub issues, plus plan-status doc/plan liveness. Pure-stdlib CLI-backed skill.",
   "author": {
     "name": "Stylus Nexus",
