@@ -364,6 +364,10 @@ See the [complete clipboard outputs](vscode/README.md#full-map-and-critical-path
 
 ![Pull Requests view showing checks and review status for an example repo](vscode/media/screenshots/pull-requests.png)
 
+![The Filter Pull Requests checklist with bot pull requests hidden and merged and closed ones included](vscode/media/screenshots/pr-filter-picker.png)
+
+![Pull Requests view with filters on, showing merged and closed rows and one hidden pull request](vscode/media/screenshots/pr-filtered.png)
+
 Install it from either registry:
 
 - **VS Code Marketplace:** Extensions view → search **"Work Plan"** (publisher `stylusnexus`), or `code --install-extension stylusnexus.work-plan-viewer`.
@@ -648,7 +652,7 @@ Every write verb the VS Code extension drives runs **without a TTY** — explici
 
 `list-open-issues --repo=<owner/name> [--exclude=<csv>]` is a second viewer read surface: it emits a repo's **open** issues as JSON (`{repo, issues:[…]}`, the same per-issue shape as `export`). The extension's **Slot** command uses it to offer a pick-list instead of a typed number; `--exclude` drops the track's current issues so they don't reappear. Unlike `export`'s `untracked` (open issues in *no* track), this includes issues tracked by *other* tracks — they're valid slot targets. Read-only.
 
-`list-prs --repo=<key> [--json]` is the read surface for the viewer's **Pull Requests** view: one `gh` GraphQL query for the 50 most recently updated open pull requests of a configured repo, with draft state, review decision, rolled-up checks, mergeability and the issues each one closes (body keywords are read too, so pull requests into `dev` count). `truncated` is true when there are more. A failed fetch exits non-zero with `error_kind` (`config`, `fetch` or `rate_limit`) and never reads as an empty list. Output is always JSON. Read-only.
+`list-prs --repo=<key> [--json] [--include-closed]` is the read surface for the viewer's **Pull Requests** view: one `gh` GraphQL query for the 50 most recently updated open pull requests of a configured repo, with draft state, review decision, rolled-up checks, mergeability and the issues each one closes (body keywords are read too, so pull requests into `dev` count). `truncated` is true when there are more. Each row also says whether it is open, merged or closed (`state`), whether a bot opened it (`author_is_bot`) and whether it is yours or waits on your review (`mine`). `--include-closed` adds up to 50 pull requests merged or closed in the last 14 days. A failed fetch exits non-zero with `error_kind` (`config`, `fetch` or `rate_limit`) and never reads as an empty list. Output is always JSON. Read-only.
 
 `auth-status [--json]` is the viewer's **auth probe**: it runs `gh auth status` and emits `{gh_present, authenticated, probe_ok, user, error}` (exit `0` authenticated / `1` gh present but not signed in / `2` gh not found / `3` the probe couldn't reach a verdict). Because every GitHub read goes through `gh` and the fetch helpers return empty rather than erroring, an unauthenticated session would otherwise look like an empty-but-working one. The extension calls this at activation (and after every refresh) to **fast-fail with a clear "Not signed in to GitHub" banner + a Sign in path** instead of rendering a misleadingly empty tree — and distinguishes "not signed in" (`gh auth login`) from "gh not installed" (a different fix). Read-only.
 

@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
-import { prRepos, prRows, prRowText, prStatus, prTooltip, STATUS_META } from "./prModel.ts";
-import type { PrRepo, PrRow, PrStore } from "./prModel.ts";
+import { NO_PR_FILTERS, prRepos, prRows, prRowText, prStatus, prTooltip, STATUS_META } from "./prModel.ts";
+import type { PrFilters, PrRepo, PrRow, PrStore } from "./prModel.ts";
 import type { Export } from "./model.ts";
 
 export type PrNode =
@@ -18,6 +18,7 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
     private readonly focusedRepo: () => string | undefined,
     // A load can report a rate-limit pause; the view message follows it.
     private readonly onLoaded: () => void,
+    private readonly filters: () => PrFilters = () => NO_PR_FILTERS,
   ) {}
 
   rerender(): void {
@@ -51,7 +52,7 @@ export class PrProvider implements vscode.TreeDataProvider<PrNode> {
     this.onLoaded();
     const rows: PrRow[] = due && !entry
       ? [{ kind: "message", text: "Loading pull requests…", icon: "loading~spin" }]
-      : prRows(entry, this.store.pausedUntil());
+      : prRows(entry, this.store.pausedUntil(), this.filters());
     return rows.map((row) => ({ ...row, slug: element.slug, repoKey: element.repoKey }));
   }
 

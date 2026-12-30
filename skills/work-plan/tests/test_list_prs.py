@@ -76,6 +76,7 @@ class ListPrsTest(unittest.TestCase):
             "author": "eve", "is_draft": False, "head_ref": "feat/x", "base_ref": "dev",
             "updated_at": "2026-12-16T10:00:00Z", "review_decision": None,
             "checks": None, "mergeable": "UNKNOWN", "closes_issues": [],
+            "state": "open", "author_is_bot": False, "mine": False,
         }])
         self.assertFalse(out["truncated"])
         self.assertIsNone(out["error"])
@@ -158,6 +159,57 @@ class ListPrsTest(unittest.TestCase):
         self.assertEqual(work_plan.SUBCOMMANDS["list-prs"], "commands.list_prs")
         self.assertIn("list-prs", [d[0] for d in work_plan.DESCRIPTIONS])
         self.assertIn("list-prs", work_plan._READONLY_SUBCOMMANDS)
+
+
+def _filter_payload(open_nodes, closed=(), viewer="eve", requested=()):
+    data = json.loads(_payload(open_nodes))
+    data["data"]["viewer"] = {"login": viewer}
+    data["data"]["requested"] = {"nodes": [{"number": n} for n in requested]}
+    if closed is not None:
+        data["data"]["closed"] = {"issueCount": len(closed), "nodes": list(closed)}
+    return json.dumps(data)
+
+
+class ListPrsFilterFieldsTest(unittest.TestCase):
+    def test_marks_bots_mine_and_review_requests(self):
+        nodes = [
+            _node(1, author={"__typename": "Bot", "login": "dependabot"}),
+            _node(2, author={"__typename": "User", "login": "eve"}),
+            _node(3, author={"__typename": "User", "login": "sam"}),
+            _node(4, author={"__typename": "User", "login": "sam"}),
+        ]
+        _, out, _ = _run(ARGS, _proc(_filter_payload(nodes, closed=None, requested=[4])))
+        rows = {p["number"]: p for p in out["prs"]}
+        self.assertEqual([rows[n]["author_is_bot"] for n in (1, 2)], [True, False])
+        self.assertEqual([rows[n]["mine"] for n in (1, 2, 3, 4)], [False, True, False, True])
+        self.assertIsNone(out["closed_days"])
+
+    def test_include_closed_adds_merged_and_closed(self):
+        closed = [_node(8, state="MERGED"), _node(9, state="CLOSED")]
+        _, out, gh = _run(ARGS + ["--include-closed"],
+                          _proc(_filter_payload([_node(1)], closed=closed)))
+        self.assertEqual([(p["number"], p["state"]) for p in out["prs"]],
+                         [(1, "open"), (8, "merged"), (9, "closed")])
+        self.assertEqual(out["closed_days"], 14)
+        self.assertEqual(out["total_count"], 1)
+        self.assertFalse(out["closed_truncated"])
+        self.assertTrue(any("is:closed closed:>=" in a for a in gh.call_args[0][0]))
+
+    def test_renamed_repo_searches_under_its_new_name(self):
+        payload = json.loads(_filter_payload([_node(1)], closed=[]))
+        payload["data"]["repository"]["nameWithOwner"] = "new/name"
+        _, _, gh = _run(ARGS + ["--include-closed"], _proc(json.dumps(payload)))
+        self.assertEqual(gh.call_count, 2)
+        self.assertTrue(any(a.startswith("closed=repo:new/name ") for a in gh.call_args[0][0]))
+
+    def test_a_reopened_pull_request_is_listed_once(self):
+        _, out, _ = _run(ARGS + ["--include-closed"], _proc(_filter_payload(
+            [_node(1)], closed=[_node(1, state="CLOSED"), _node(2, state="MERGED")])))
+        self.assertEqual([p["number"] for p in out["prs"]], [1, 2])
+
+    def test_closed_is_not_asked_for_by_default(self):
+        _, _, gh = _run(ARGS, _proc(_filter_payload([_node(1)], closed=None)))
+        self.assertFalse(any("is:closed" in a for a in gh.call_args[0][0]))
 
 
 if __name__ == "__main__":

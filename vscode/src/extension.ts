@@ -20,7 +20,8 @@ import { WorkPlanTreeProvider } from "./tree.ts";
 import { PlansProvider } from "./plansTree.ts";
 import { PrProvider } from "./prTree.ts";
 import type { PrNode } from "./prTree.ts";
-import { PrStore, prPausedNote, prUrl } from "./prModel.ts";
+import { PrStore, NO_PR_FILTERS, prFilterSummary, prFiltersActive, prPausedNote, prUrl } from "./prModel.ts";
+import type { PrFilters } from "./prModel.ts";
 import { ackKey, unregisteredTrackRepos, LEGEND, archivableSelection, selectedDocNodes, isStalledForDisplay, canBaseline } from "./planModel.ts";
 import type { Lens, TrackNode, UntrackedIssueNode, UntrackedGroupNode, RepoNode, SuggestedIssueNode, SuggestedGroupNode } from "./tree.ts";
 import type { Track, Issue, PlanDoc } from "./model.ts";
@@ -4377,8 +4378,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
   // Pull Requests view (#663): read-only; a repo loads when expanded. No polling.
   // -------------------------------------------------------------------------
 
+  const PR_FILTERS_KEY = "workPlan.prFilters";
+  let prFilters: PrFilters = {
+    ...NO_PR_FILTERS, ...context.globalState.get<Partial<PrFilters>>(PR_FILTERS_KEY),
+  };
   const prStore = new PrStore(
-    (repoKey) => listPrs(runner, repoKey),
+    (repoKey) => listPrs(runner, repoKey, prFilters.includeClosed),
     () => provider.rateLimitPausedUntil,
   );
   const syncPrMessage = (): void => {
@@ -4390,10 +4395,38 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     () => provider.rawExport,
     () => (provider.activeLens.kind === "repo" ? provider.activeLens.repo : undefined),
     syncPrMessage,
+    () => prFilters,
   );
   const prView = vscode.window.createTreeView("workPlan.prs", {
     treeDataProvider: prProvider,
   });
+  const showPrFilters = (): void => {
+    prView.description = prFilterSummary(prFilters);
+    void vscode.commands.executeCommand("setContext", "workPlan.prsFiltered", prFiltersActive(prFilters));
+  };
+  showPrFilters();
+
+  const pickPrFilters = async (): Promise<void> => {
+    const options: { key: keyof PrFilters; label: string }[] = [
+      { key: "hideBots", label: "Hide pull requests opened by bots" },
+      { key: "hideDrafts", label: "Hide drafts" },
+      { key: "onlyMine", label: "Only mine, or waiting on my review" },
+      { key: "includeClosed", label: "Include merged and closed (last 14 days)" },
+    ];
+    const picked = await vscode.window.showQuickPick(
+      options.map((o) => ({ ...o, picked: prFilters[o.key] })),
+      { canPickMany: true, title: "Filter Pull Requests", placeHolder: "Unchecked: every open pull request" },
+    );
+    if (!picked) return;
+    const next: PrFilters = { ...NO_PR_FILTERS };
+    for (const p of picked) next[p.key] = true;
+    const refetch = next.includeClosed !== prFilters.includeClosed;
+    prFilters = next;
+    await context.globalState.update(PR_FILTERS_KEY, next);
+    showPrFilters();
+    if (refetch) prProvider.refresh();
+    else prProvider.rerender();
+  };
 
   const openOnGitHub = (url: string | null): void => {
     if (!url) return;
@@ -4411,6 +4444,8 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       prProvider.rerender();
     }),
     vscode.commands.registerCommand("workPlan.prs.refresh", () => prProvider.refresh()),
+    vscode.commands.registerCommand("workPlan.prs.filter", pickPrFilters),
+    vscode.commands.registerCommand("workPlan.prs.filterActive", pickPrFilters),
     vscode.commands.registerCommand("workPlan.prs.refreshRepo", (n?: PrNode) => {
       if (n?.kind === "repo") prProvider.refresh(n.repoKey);
     }),
