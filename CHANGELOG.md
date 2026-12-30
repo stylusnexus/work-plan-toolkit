@@ -6,6 +6,24 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.30+f69362c — 2026-12-30 (#713)
+
+feat: filter pull requests and fix issue moves
+
+- **Filter the Pull Requests view.** Hide bot pull requests or drafts, show only yours and those waiting for your review, or include pull requests closed or merged in the last 14 days. The view keeps your choice.
+- **Move issues reliably.** `slot --move` and `batch-slot --move` now remove an issue from its old track even when it is already in the target.
+- **Faster large batches.** `batch-slot` looks up milestones several at a time.
+- The `/work-plan` skill tells agents to slot or move many issues in one command.
+- `list-prs --include-closed` returns recently closed pull requests.
+- VS Code extension 0.29.0.
+
+Ships #706
+Ships #708
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_011jjas3Ky9AtnzYZCnZ5eBr
+
 ## 2026.12.27+687d8ee — 2026-12-27 (#707)
 
 fix: stop offering plan sync without a plan branch
