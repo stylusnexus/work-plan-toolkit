@@ -26,7 +26,7 @@ const query = (name: string, value: string | undefined): string =>
 export const AGENTS: Record<Agent, LinkKind> = {
   // https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link
   claudeDesktop: {
-    label: "Claude Code",
+    label: "Claude Code App",
     platforms: ["darwin", "win32", "linux"],
     max: 14000,
     url: (text, path) => `claude://code/new?q=${encodeURIComponent(text)}${query("folder", path)}`,

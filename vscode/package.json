@@ -485,12 +485,7 @@
       },
       {
         "command": "workPlan.startInClaudeDesktop",
-        "title": "Start in Claude Code",
-        "category": "Work Plan"
-      },
-      {
-        "command": "workPlan.startInClaude",
-        "title": "Start in Claude Panel (VS Code)",
+        "title": "Start in Claude Code App",
         "category": "Work Plan"
       },
       {
@@ -876,7 +871,6 @@
       "workPlan.startAgent": [
         { "command": "workPlan.startInClaudeCli", "group": "1_claude@1" },
         { "command": "workPlan.startInClaudeDesktop", "group": "1_claude@2" },
-        { "command": "workPlan.startInClaude", "group": "1_claude@3" },
         { "command": "workPlan.startInCodexCli", "group": "2_codex@1" },
         { "command": "workPlan.startInCodex", "group": "2_codex@2" }
       ],

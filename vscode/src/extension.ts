@@ -3421,7 +3421,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
   );
 
   // Start in Agent: put a track's Where Was I summary in an agent's text box, unsent.
-  type StartTarget = Agent | "claudeCli" | "codexCli" | "claudePanel";
+  type StartTarget = Agent | "claudeCli" | "codexCli";
 
   const cloneFor = (trackObj: Track): string | undefined =>
     provider.rawExport?.repos?.find((r) => r.folder !== null && r.folder === trackObj.folder && r.has_local)?.local ??
@@ -3429,13 +3429,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
 
   const startInAgent = async (target: StartTarget, node?: TrackNode): Promise<void> => {
     const label =
-      target === "claudePanel"
-        ? "the Claude panel"
-        : target === "claudeCli"
-          ? "Claude CLI"
-          : target === "codexCli"
-            ? "Codex CLI"
-            : AGENTS[target].label;
+      target === "claudeCli" ? "Claude CLI" : target === "codexCli" ? "Codex CLI" : AGENTS[target].label;
     try {
       const trackObj = await resolveTrack(node);
       if (!trackObj) return;
@@ -3457,9 +3451,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       // Without a clone the agent picks a folder itself, maybe another project.
       const folderNote = clone ? "" : " No local folder is configured for this repo, so check the folder.";
       let opened: boolean;
-      if (target === "claudePanel") {
-        opened = (await openInClaude(prompt, claudeDeps)) === "claude";
-      } else if (target === "claudeCli" || target === "codexCli") {
+      if (target === "claudeCli" || target === "codexCli") {
         const program = findProgram(
           target === "claudeCli" ? CLAUDE_PROGRAM : CODEX_PROGRAM,
           process.platform,
@@ -3511,7 +3503,6 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
   const startCommands: [string, StartTarget][] = [
     ["workPlan.startInClaudeCli", "claudeCli"],
     ["workPlan.startInClaudeDesktop", "claudeDesktop"],
-    ["workPlan.startInClaude", "claudePanel"],
     ["workPlan.startInCodexCli", "codexCli"],
     ["workPlan.startInCodex", "codex"],
   ];
@@ -3527,8 +3518,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       const picked = await vscode.window.showQuickPick(
         [
           { label: "Claude CLI", description: "VS Code terminal", target: "claudeCli" as const },
-          { label: "Claude Code", description: "desktop app", target: "claudeDesktop" as const },
-          { label: "Claude Panel", description: "in VS Code", target: "claudePanel" as const },
+          { label: "Claude Code App", description: "desktop app", target: "claudeDesktop" as const },
           { label: "Codex CLI", description: "VS Code terminal, you paste", target: "codexCli" as const },
           { label: "Codex App", description: "desktop app", target: "codex" as const },
         ],
