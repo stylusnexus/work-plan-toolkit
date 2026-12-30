@@ -3486,9 +3486,11 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
             copy: (text) => vscode.env.clipboard.writeText(text),
           })) === "opened";
       }
+      // VS Code's terminal paste key differs on each platform.
+      const pasteKey = { darwin: "Cmd+V", win32: "Ctrl+V" }[process.platform as string] ?? "Ctrl+Shift+V";
       const next =
         target === "codexCli"
-          ? `Paste the text (${process.platform === "darwin" ? "Cmd+V" : "Ctrl+V"}), then send it.`
+          ? `Paste the text (${pasteKey}), then send it.`
           : "Review the text, then send it.";
       vscode.window.showInformationMessage(
         opened
