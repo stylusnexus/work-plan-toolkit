@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -517,7 +517,10 @@
       }
     ],
     "submenus": [
-      { "id": "workPlan.startAgent", "label": "Start in Agent" },
+      {
+        "id": "workPlan.startAgent",
+        "label": "Start in Agent"
+      },
       {
         "id": "workPlan.trackMore",
         "label": "More Actions"
@@ -869,10 +872,22 @@
         }
       ],
       "workPlan.startAgent": [
-        { "command": "workPlan.startInClaudeCli", "group": "1_claude@1" },
-        { "command": "workPlan.startInClaudeDesktop", "group": "1_claude@2" },
-        { "command": "workPlan.startInCodexCli", "group": "2_codex@1" },
-        { "command": "workPlan.startInCodex", "group": "2_codex@2" }
+        {
+          "command": "workPlan.startInClaudeCli",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "workPlan.startInClaudeDesktop",
+          "group": "1_claude@2"
+        },
+        {
+          "command": "workPlan.startInCodexCli",
+          "group": "2_codex@1"
+        },
+        {
+          "command": "workPlan.startInCodex",
+          "group": "2_codex@2"
+        }
       ],
       "workPlan.trackMore": [
         {

@@ -21,6 +21,7 @@ your dark theme is great, crop tight to the relevant UI.
 | `onboarding.png` | The **empty-state welcome** — "No work-plan repos yet" with the **Add a repo** / **Set notes location** buttons. (Point `cliPath` at a fresh config to reproduce, or you already have it.) |
 | `plans-view.png` | The **Plans** view with one repo expanded, after **Scan All Plans**. Example data. |
 | `track-menu.png` | A track's right-click menu with **More Actions** open. Example data. |
+| `start-agent.png` | A track's right-click menu with **Start in Agent** open. Example data. |
 | `repo-menu.png` | A repo's right-click menu, using a repo whose shared plan has its own branch. Example data. |
 | `command-menu.png` | The Tracks view **`⋯`** menu open, with the whole menu visible. Example data. |
 

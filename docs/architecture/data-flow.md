@@ -69,6 +69,53 @@ Every write command works without a terminal: flags in, JSON out. Two kinds of g
 
 ---
 
+## Session-start resume note
+
+Off until you run `resume-hook enable`, which adds one SessionStart hook to Claude Code's settings.
+
+```mermaid
+flowchart TD
+    A["Session starts, /clear or compact"] --> B["where-was-i --resume --hook"]
+    B --> C{"Folder belongs to a configured repo with an active track?"}
+    C -- no --> N["Print nothing"]
+    C -- yes --> D{"More than one track?"}
+    D -- yes --> L["Note lists the track names"]
+    D -- no --> E{"Private repo, and last session readable and 30 days old or less?"}
+    E -- no --> S["Note has the track name and last session date"]
+    E -- yes --> F["Note adds next pick, summary and local git state"]
+```
+
+The note reads local files and local git only: no `gh`, no network, no writes. Visibility comes from a local cache that `resume-hook enable` fills (`lib/resume_note.py`).
+
+## Close an issue with a check
+
+```mermaid
+flowchart TD
+    A["close-issue --verify CMD"] --> B{"One configured local clone?"}
+    B -- no --> X["Stop: issue stays open"]
+    B -- yes --> C{"Public or unknown repo without a valid confirm token?"}
+    C -- yes --> T["Return needs_confirm: nothing runs"]
+    C -- no --> D["Run CMD in the clone"]
+    D -- "exit 0" --> E["Close the issue and record CMD in a comment"]
+    D -- "fails or times out" --> X
+```
+
+## Viewer: Start in Agent
+
+```mermaid
+flowchart TD
+    A["Start in Agent on a track"] --> B["CLI: where-was-i for the track"]
+    B --> C{"Which agent?"}
+    C -- "Claude CLI" --> D["VS Code terminal: claude --prefill"]
+    C -- "Codex CLI" --> E["Copy summary, open codex in a VS Code terminal, user pastes"]
+    C -- "Claude Code App or Codex App" --> F{"Supported platform and local window?"}
+    F -- yes --> G["Open the app link with the summary"]
+    F -- no --> H["Copy summary to clipboard"]
+    G -- "open fails" --> H
+```
+
+Nothing is sent for the user. The agent starts in the repo's local clone when one is configured. A CLI that is not installed also gets the summary on the clipboard.
+
 ## `brief` — multi-track snapshot
 
 Read-only. Walks every active track, reads GitHub state once per repo, and prints a sorted snapshot. Output is the deliverable — the LLM relays it verbatim into chat. With no `--repo`, `brief` scopes itself to the repo of the current directory (`--repo=all` forces everything).
@@ -215,7 +262,7 @@ sequenceDiagram
     LLM->>CLI: Bash(... group --milestone=v1.0.0)
     CLI->>gh: gh issue list (matching milestone/label/repo)
     gh-->>CLI: issues (number + title only)
-    CLI-->>LLM: prompt block: "cluster these issues into thematic tracks; write JSON to the cache dir (groups.answers.json)"
+    CLI-->>LLM: prompt block: "cluster these issues into thematic tracks, then write JSON to the cache dir (groups.answers.json)"
 
     Note over LLM: Read titles, decide clusters,<br/>generate slug + member-issue-list per cluster
     LLM->>Tmp: Write tool → JSON
@@ -280,7 +327,7 @@ sequenceDiagram
     Note over User,Cache: Plugin install (Claude or Codex)
     User->>MP: /plugin install work-plan@stylus-nexus  (or codex plugin add)
     MP->>Cache: fetch repo at the pinned release tag → <ver>/
-    Note over Cache: bin/ on PATH; commands/ namespaced as /work-plan:*
+    Note over Cache: bin/ on PATH, commands/ namespaced as /work-plan:*
     User->>CLI: /work-plan:brief  → bin/work-plan resolves work_plan.py relative to itself
     CLI->>CLI: load_config() → ensure_config() seeds ~/.claude/work-plan/ on first run
 ```

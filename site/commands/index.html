@@ -82,6 +82,7 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 .cmd h3{margin:0 0 4px;font-size:1.05rem}
 .cmd .usage{margin:0 0 6px}
 .cmd p{margin:4px 0}
+.cmd ul,.cmd ol{margin:4px 0 8px;padding-left:22px}
 .toc{columns:2 220px;padding-left:20px}
 </style>
 <script type="application/ld+json">
@@ -146,7 +147,12 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 
 <h1>work-plan CLI command reference</h1>
 <section class="answer" aria-label="Summary">
-<p>The work-plan CLI has 49 subcommands for planning work across GitHub issues: run them as <code>work-plan &lt;subcommand&gt;</code> from npm, as <code>/work-plan &lt;subcommand&gt;</code> after the install script, or as <code>/work-plan:run &lt;subcommand&gt;</code> from the Claude Code plugin.</p>
+<p>The work-plan CLI has 52 subcommands for planning work across GitHub issues. Run them as:</p>
+<ul>
+<li><code>work-plan &lt;subcommand&gt;</code> from npm</li>
+<li><code>/work-plan &lt;subcommand&gt;</code> after the install script</li>
+<li><code>/work-plan:run &lt;subcommand&gt;</code> from the Claude Code plugin</li>
+</ul>
 <p>This reference is generated from the help text in <code>skills/work-plan/work_plan.py</code>; run <code>work-plan --help</code> for the same list in your terminal.</p>
 </section>
 <nav aria-label="Command groups"><ul class="toc">
@@ -162,29 +168,62 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <li><a href="#viewer">Read surfaces for the VS Code extension</a></li>
 </ul></nav>
 <h2 id="daily">Daily workflow</h2>
-<p>These four commands make up the daily rhythm: a morning snapshot, a re-orient for each new session, a handoff when you stop, and a weekly cleanup.</p>
+<p>These four commands make up the daily rhythm:</p>
+<ul>
+<li>a morning snapshot</li>
+<li>a re-orient for each new session</li>
+<li>a handoff when you stop</li>
+<li>a weekly cleanup</li>
+</ul>
 <div class="cmd" id="cmd-brief">
 <h3><code>brief</code></h3>
 <p class="usage"><code>work-plan brief [--repo=&lt;key&gt;]</code></p>
-<p>Multi-track snapshot with time-aware framing. --repo scopes the brief (and the archived-reopen callouts) to one configured repo.</p>
+<p>Multi-track snapshot with time-aware framing.</p>
+<ul>
+<li>--repo scopes the brief to one configured repo.</li>
+<li>It scopes the archived-reopen callouts to that repo too.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan brief --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-where-was-i">
 <h3><code>where-was-i (alias: orient)</code></h3>
 <p class="usage"><code>work-plan where-was-i [track | track@repo] [--pick] [--repo=&lt;key&gt;]</code></p>
-<p>Re-orient. With a track name: track paste-block. With no args: cwd snapshot (branch, recent commits, modified files). Add --pick to force the interactive track picker. Use --repo=&lt;key&gt; or track@repo to disambiguate when the same track slug exists in multiple repos.</p>
+<p>Re-orient.</p>
+<ul>
+<li>With a track name: track paste-block.</li>
+<li>With no args: cwd snapshot (branch, recent commits, modified files).</li>
+<li>--pick: force the interactive track picker.</li>
+<li>--repo=&lt;key&gt; or track@repo: disambiguate when the same track slug exists in multiple repos.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan where-was-i ux-redesign  (or just `/work-plan orient` for cwd snapshot)</code></p>
 </div>
 <div class="cmd" id="cmd-handoff">
 <h3><code>handoff</code></h3>
 <p class="usage"><code>work-plan handoff [track] [--set-next 1,2,3 | --auto-next] [--interactive]</code></p>
-<p>Wrap up a session: capture touched/next/blockers, update body status table. Use --set-next to set the next_up list explicitly — note this is a full handoff, so it also appends a session-log entry (use <code>set next_up=</code> for a field-only change with no log). Use --auto-next to suggest a priority-sorted list from open issues (interactive: apply / edit / skip).</p>
+<p>Wrap up a session: capture touched/next/blockers, update body status table.</p>
+<ul>
+<li>--set-next: set the next_up list explicitly. This is a full handoff, so it also appends a session-log entry.</li>
+<li>For a field-only change with no log, use <code>set next_up=</code>.</li>
+<li>--auto-next: suggest a priority-sorted list from open issues (interactive: apply / edit / skip).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan handoff tabletop --auto-next</code></p>
 </div>
 <div class="cmd" id="cmd-hygiene">
 <h3><code>hygiene</code></h3>
 <p class="usage"><code>work-plan hygiene [--yes] [--no-duplicates] [--repo=&lt;key&gt;] [--timeout=N]</code></p>
-<p>Weekly cleanup wrapper: refresh-md + reconcile + dedupe-tiers (report-only) + milestone-drift (report-only) + duplicates. With --repo=&lt;key&gt;, steps 1–4 scope to that repo; the duplicates step (a global similarity scan) is skipped. --timeout=N sets the gh subprocess timeout for the duplicates step (default 30s).</p>
+<p>Weekly cleanup wrapper. It runs:</p>
+<ol>
+<li>refresh-md</li>
+<li>reconcile</li>
+<li>dedupe-tiers (report-only)</li>
+<li>milestone-drift (report-only)</li>
+<li>duplicates</li>
+</ol>
+<ul>
+<li>With --repo=&lt;key&gt;, steps 1–4 scope to that repo.</li>
+<li>With --repo=&lt;key&gt;, the duplicates step (a global similarity scan) is skipped.</li>
+<li>--timeout=N sets the gh subprocess timeout for the duplicates step (default 30s).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan hygiene --repo=myproject</code></p>
 </div>
 <h2 id="tracks">Create and edit tracks</h2>
@@ -192,7 +231,12 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-new-track">
 <h3><code>new-track</code></h3>
 <p class="usage"><code>work-plan new-track &lt;repo&gt; &lt;slug&gt; [--priority=P0..P3] [--milestone=&lt;m&gt;] [--private] [--confirm=&lt;token&gt;]</code></p>
-<p>Create a brand-new track file under notes_root in one headless call. &lt;repo&gt; is either a configured key (e.g. &#x27;myproject&#x27;) or a bare org/repo slug (e.g. &#x27;your-org/myproject&#x27;). Writes frontmatter with status=active and optional priority/milestone. Gates on public repos — prints {needs_confirm, token} and exits cleanly; re-run with --confirm=&lt;token&gt; to proceed.</p>
+<p>Create a brand-new track file under notes_root in one headless call.</p>
+<ul>
+<li>&lt;repo&gt; is either a configured key (e.g. 'myproject') or a bare org/repo slug (e.g. 'your-org/myproject').</li>
+<li>Writes frontmatter with status=active and optional priority/milestone.</li>
+<li>Gates on public repos: prints {needs_confirm, token} and exits cleanly. Re-run with --confirm=&lt;token&gt; to proceed.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan new-track stylusnexus/work-plan-toolkit my-feature</code></p>
 </div>
 <div class="cmd" id="cmd-init">
@@ -210,55 +254,128 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-slot">
 <h3><code>slot</code></h3>
 <p class="usage"><code>work-plan slot &lt;issue-num&gt; [track | track@repo] [--repo=&lt;key&gt;]</code></p>
-<p>Add a GitHub issue to a track&#x27;s frontmatter. If the issue is already in another active track in the same repo, prompts to move it (remove from source) rather than duplicate. Use --repo=&lt;key&gt; or track@repo to disambiguate when the same track slug exists in multiple repos.</p>
+<p>Add a GitHub issue to a track's frontmatter.</p>
+<ul>
+<li>If the issue is already in another active track in the same repo, it prompts to move it (remove from source) rather than duplicate.</li>
+<li>Use --repo=&lt;key&gt; or track@repo to disambiguate when the same track slug exists in multiple repos.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan slot 4234 tabletop</code></p>
 </div>
 <div class="cmd" id="cmd-batch-slot">
 <h3><code>batch-slot</code></h3>
 <p class="usage"><code>work-plan batch-slot &lt;issue-num&gt;... &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--move|--no-move|--reference]</code></p>
-<p>Slot multiple GitHub issues into a track at once. <code>--reference</code> adds cross-track scope without changing issue ownership or removing source-track membership. Use --move to relocate ownership.</p>
+<p>Slot multiple GitHub issues into a track at once.</p>
+<ul>
+<li><code>--reference</code> adds cross-track scope without changing issue ownership or removing source-track membership.</li>
+<li>Use --move to relocate ownership.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan batch-slot 100 101 102 tabletop --move</code></p>
 </div>
 <div class="cmd" id="cmd-move">
 <h3><code>move</code></h3>
 <p class="usage"><code>work-plan move &lt;issue-num&gt; &lt;from-track&gt; &lt;to-track&gt; [--repo=&lt;key&gt;]</code></p>
-<p>Move an issue from one track to another (remove from source frontmatter, add to destination). Source-first — the verb is the intent. Both tracks must be active and in the same repo.</p>
+<p>Move an issue from one track to another (remove from source frontmatter, add to destination).</p>
+<ul>
+<li>Source-first: the verb is the intent.</li>
+<li>Both tracks must be active and in the same repo.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan move 120 project-data project-dashboard</code></p>
 </div>
 <div class="cmd" id="cmd-demote-to-reference">
 <h3><code>demote-to-reference</code></h3>
 <p class="usage"><code>work-plan demote-to-reference &lt;issue-num&gt;... &lt;track | track@repo&gt; [--repo=&lt;key&gt;]</code></p>
-<p>Migrate issues a track lists in github.issues purely for count-surfacing into github.references, once a specialist track has taken real ownership. All-or-nothing: refuses (no changes) if any issue isn&#x27;t currently owned by the target, or has no other active owner in the same repo (would orphan it). Idempotent — an issue already referenced is reported as skipped, not refused.</p>
+<p>Migrate issues from github.issues into github.references.</p>
+<p>Use it for issues a track lists purely for count-surfacing, once a specialist track has taken real ownership.</p>
+<p>All-or-nothing. It refuses (no changes) if any issue:</p>
+<ul>
+<li>isn't currently owned by the target, or</li>
+<li>has no other active owner in the same repo (would orphan it).</li>
+</ul>
+<p>Idempotent: an issue already referenced is reported as skipped, not refused.</p>
 <p class="muted">Example: <code>/work-plan demote-to-reference 100 101 102 mvp</code></p>
 </div>
 <div class="cmd" id="cmd-set">
 <h3><code>set</code></h3>
 <p class="usage"><code>work-plan set &lt;track | track@repo&gt; field=value [field=value …] [--repo=&lt;key&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Guarded edit of a track&#x27;s frontmatter fields (status, launch_priority, milestone_alignment, blockers, next_up). Validates field names + status values; blockers/next_up take comma-separated issue numbers. Setting <code>next_up</code> here writes ONLY the frontmatter field — for next_up plus a session-log entry (and a body refresh), use <code>handoff --set-next</code> instead. Writes into a PUBLIC repo only with a confirm token: without one it prints {needs_confirm, reason, token} and makes no change (the VS Code viewer surfaces that as a modal, then re-invokes with --confirm=&lt;token&gt;).</p>
+<p>Guarded edit of a track's frontmatter fields.</p>
+<ul>
+<li>Fields: status, launch_priority, milestone_alignment, blockers, next_up.</li>
+<li>Validates field names and status values.</li>
+<li>blockers/next_up take comma-separated issue numbers.</li>
+<li>Setting <code>next_up</code> here writes ONLY the frontmatter field.</li>
+<li>For next_up plus a session-log entry (and a body refresh), use <code>handoff --set-next</code> instead.</li>
+</ul>
+<p><strong>Public repos</strong></p>
+<ul>
+<li>Writes into a PUBLIC repo only with a confirm token.</li>
+<li>Without one it prints {needs_confirm, reason, token} and makes no change.</li>
+<li>The VS Code viewer surfaces that as a modal, then re-invokes with --confirm=&lt;token&gt;.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan set ux-redesign status=parked</code></p>
 </div>
 <div class="cmd" id="cmd-set-next-up">
 <h3><code>set-next-up</code></h3>
 <p class="usage"><code>work-plan set-next-up &lt;track | track@repo&gt; (--preset=&lt;name&gt; | --order=a,b,c | --clear | --auto=on|off) [--repo=&lt;key&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Configure the ranking preset and/or auto-derivation flag for a track&#x27;s next_up list. --preset sets one of the named presets (flow, priority-driven, backlog) or &#x27;custom&#x27; (which requires --order). --order=a,b,c sets a custom comma-separated criterion list (milestone, dependency, priority, recency, aging). --clear reverts to the global or default preset. --auto=on activates auto-derivation (brief/orient/export derive next-up live via the ranking preset instead of the curated list); --auto=off reverts to the curated list. --auto can be used standalone or combined with --preset/--order/--clear. Writes next_up_order and/or next_up_auto into the track&#x27;s frontmatter (does NOT touch the next_up issue list). Public-repo gated: without --confirm it prints {needs_confirm, reason, token} and makes no change.</p>
+<p>Configure the ranking preset and/or auto-derivation flag for a track's next_up list.</p>
+<p><strong>Ordering</strong></p>
+<ul>
+<li>--preset sets one of the named presets (flow, priority-driven, backlog) or 'custom' (which requires --order).</li>
+<li>--order=a,b,c sets a custom comma-separated criterion list (milestone, dependency, priority, recency, aging).</li>
+<li>--clear reverts to the global or default preset.</li>
+</ul>
+<p><strong>Auto-derivation</strong></p>
+<ul>
+<li>--auto=on activates auto-derivation: brief/orient/export derive next-up live via the ranking preset instead of the curated list.</li>
+<li>--auto=off reverts to the curated list.</li>
+<li>--auto can be used standalone or combined with --preset/--order/--clear.</li>
+</ul>
+<p><strong>What it writes</strong></p>
+<ul>
+<li>Writes next_up_order and/or next_up_auto into the track's frontmatter.</li>
+<li>Does NOT touch the next_up issue list.</li>
+<li>Public-repo gated: without --confirm it prints {needs_confirm, reason, token} and makes no change.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan set-next-up my-track --preset=priority-driven --auto=on</code></p>
 </div>
 <div class="cmd" id="cmd-canonicalize">
 <h3><code>canonicalize</code></h3>
 <p class="usage"><code>work-plan canonicalize &lt;track | track@repo&gt; | --all [--force] [--repo=&lt;key&gt;]</code></p>
-<p>Insert a canonical master issue table at the top of a track. The table has a Milestone column and is ordered active-milestone-first (the track&#x27;s milestone_alignment milestone, then other milestones grouped with a blank divider row, then no-milestone last) so near-term work sits above someday work (#101). Refresh-md then targets ONLY this table, re-deriving it (so the order self-heals) and leaving narrative tables alone. Use --repo=&lt;key&gt; or track@repo to disambiguate; with --all, --repo=&lt;key&gt; scopes to one repo.</p>
+<p>Insert a canonical master issue table at the top of a track.</p>
+<p>The table has a Milestone column and is ordered active-milestone-first, so near-term work sits above someday work (#101):</p>
+<ol>
+<li>the track's milestone_alignment milestone</li>
+<li>then other milestones, grouped with a blank divider row</li>
+<li>no-milestone last</li>
+</ol>
+<ul>
+<li>Refresh-md then targets ONLY this table, re-deriving it (so the order self-heals).</li>
+<li>It leaves narrative tables alone.</li>
+<li>Use --repo=&lt;key&gt; or track@repo to disambiguate.</li>
+<li>With --all, --repo=&lt;key&gt; scopes to one repo.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan canonicalize ux-redesign</code></p>
 </div>
 <div class="cmd" id="cmd-rename-track">
 <h3><code>rename-track</code></h3>
 <p class="usage"><code>work-plan rename-track &lt;old-slug | old@repo&gt; &lt;new-slug&gt; [--repo=&lt;key&gt;] [--fix-refs] [--commit] [--confirm=&lt;token&gt;]</code></p>
-<p>Rename an active track&#x27;s slug: moves the .md file, updates the frontmatter <code>track</code> field + last_touched. Resolve &lt;old-slug&gt; with track@repo or --repo when ambiguous. Validates &lt;new-slug&gt; like new-track and rejects a name already taken in the same repo/tier. For shared tracks, --commit stages + commits the move (else prints a &#x27;commit to share&#x27; hint). --fix-refs rewrites sibling tracks&#x27; depends_on that reference the old slug (otherwise they&#x27;re just warned about). Gates on public repos — prints {needs_confirm, token} and exits cleanly; re-run with --confirm=&lt;token&gt;.</p>
+<p>Rename an active track's slug. It moves the .md file and updates the frontmatter <code>track</code> field + last_touched.</p>
+<ul>
+<li>Resolve &lt;old-slug&gt; with track@repo or --repo when ambiguous.</li>
+<li>Validates &lt;new-slug&gt; like new-track.</li>
+<li>Rejects a name already taken in the same repo/tier.</li>
+<li>For shared tracks, --commit stages + commits the move (else prints a 'commit to share' hint).</li>
+<li>--fix-refs rewrites sibling tracks' depends_on that reference the old slug (otherwise they're just warned about).</li>
+<li>Gates on public repos: prints {needs_confirm, token} and exits cleanly. Re-run with --confirm=&lt;token&gt;.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan rename-track old-project-name new-project-name</code></p>
 </div>
 <div class="cmd" id="cmd-close">
 <h3><code>close</code></h3>
 <p class="usage"><code>work-plan close &lt;track | track@repo&gt; [--repo=&lt;key&gt;]</code></p>
-<p>Retire a track: shipped / parked / abandoned. Moves to archive/. Use --repo=&lt;key&gt; or track@repo to disambiguate when the same track slug exists in multiple repos.</p>
+<p>Retire a track: shipped / parked / abandoned. Moves to archive/.</p>
+<ul>
+<li>Use --repo=&lt;key&gt; or track@repo to disambiguate when the same track slug exists in multiple repos.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan close tabletop</code></p>
 </div>
 <h2 id="lifecycle">Track lifecycle</h2>
@@ -266,25 +383,52 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-mark-cleanup">
 <h3><code>mark-cleanup</code></h3>
 <p class="usage"><code>work-plan mark-cleanup &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--clear] [--reason=&lt;text&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Flag a track as a cleanup candidate by writing <code>cleanup_candidate: true</code> (and an optional <code>cleanup_reason</code>) into its frontmatter — a lightweight earmark that <code>hygiene</code> surfaces so stale/consolidatable tracks don&#x27;t get lost. --clear removes both keys. Gates on public repos — prints {needs_confirm, token} and exits cleanly; re-run with --confirm=&lt;token&gt;.</p>
+<p>Flag a track as a cleanup candidate. A lightweight earmark that <code>hygiene</code> surfaces so stale/consolidatable tracks don't get lost.</p>
+<ul>
+<li>Writes <code>cleanup_candidate: true</code> (and an optional <code>cleanup_reason</code>) into its frontmatter.</li>
+<li>--clear removes both keys.</li>
+<li>Gates on public repos: prints {needs_confirm, token} and exits cleanly. Re-run with --confirm=&lt;token&gt;.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan mark-cleanup old-experiment --reason=&#x27;superseded by v2&#x27;</code></p>
 </div>
 <div class="cmd" id="cmd-archive-track">
 <h3><code>archive-track</code></h3>
 <p class="usage"><code>work-plan archive-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Set a track aside REVERSIBLY: move its .md into archive/parked/ so it drops out of the active views but is kept for reference (distinct from <code>close</code>, which is terminal). Git-aware — a shared track archives as a staged <code>git mv</code> (commit &amp; push to share), a private one as a filesystem move. Never touches GitHub. Gates on public repos. Restore with unarchive-track.</p>
+<p>Set a track aside REVERSIBLY. Restore with unarchive-track.</p>
+<ul>
+<li>Moves its .md into archive/parked/, so it drops out of the active views but is kept for reference.</li>
+<li>Distinct from <code>close</code>, which is terminal.</li>
+<li>Git-aware: a shared track archives as a staged <code>git mv</code> (commit &amp; push to share).</li>
+<li>A private track archives as a filesystem move.</li>
+<li>Never touches GitHub.</li>
+<li>Gates on public repos.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan archive-track spike-idea</code></p>
 </div>
 <div class="cmd" id="cmd-unarchive-track">
 <h3><code>unarchive-track</code></h3>
 <p class="usage"><code>work-plan unarchive-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Restore an archived track (parked/shipped/abandoned) back into the active set — the inverse of archive-track and of <code>close</code>&#x27;s move. Git-aware staged/local move; never touches GitHub. Gates on public repos.</p>
+<p>Restore an archived track (parked/shipped/abandoned) back into the active set.</p>
+<ul>
+<li>The inverse of archive-track and of <code>close</code>'s move.</li>
+<li>Git-aware staged/local move.</li>
+<li>Never touches GitHub.</li>
+<li>Gates on public repos.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan unarchive-track spike-idea</code></p>
 </div>
 <div class="cmd" id="cmd-delete-track">
 <h3><code>delete-track</code></h3>
 <p class="usage"><code>work-plan delete-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>DESTRUCTIVE: remove a track&#x27;s local .md file. NEVER touches GitHub — the issues it referenced outlive the track. Private tier: the deletion is an undoable notes-vcs commit. Shared tier: a staged <code>git rm</code> you commit &amp; push (recoverable from git history until then). Gates on public repos (the VS Code viewer adds a hard modal + type-to-confirm for shared tracks). Prefer archive-track for a reversible set-aside.</p>
+<p>DESTRUCTIVE: remove a track's local .md file.</p>
+<p>NEVER touches GitHub: the issues it referenced outlive the track.</p>
+<ul>
+<li>Private tier: the deletion is an undoable notes-vcs commit.</li>
+<li>Shared tier: a staged <code>git rm</code> you commit &amp; push (recoverable from git history until then).</li>
+<li>Gates on public repos.</li>
+<li>For shared tracks, the VS Code viewer adds a hard modal + type-to-confirm.</li>
+</ul>
+<p>Prefer archive-track for a reversible set-aside.</p>
 <p class="muted">Example: <code>/work-plan delete-track abandoned-spike</code></p>
 </div>
 <h2 id="sync">Sync and audit against GitHub</h2>
@@ -292,19 +436,46 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-refresh-md">
 <h3><code>refresh-md</code></h3>
 <p class="usage"><code>work-plan refresh-md &lt;track&gt; | --all | --repo=&lt;key&gt; [--yes]</code></p>
-<p>Sync issue STATE (open/closed, status labels) from GitHub into the track body&#x27;s status table. Does not change track membership. For a canonical table it re-derives the whole block from live data, milestone-ordered, so the table self-heals and stays grouped; narrative tables are updated in place. Adjacent tables are parsed separately. Rows whose cell count differs from their header are left untouched and reported as malformed; the command exits nonzero rather than risk overwriting a title with a status.</p>
+<p>Sync issue STATE (open/closed, status labels) from GitHub into the track body's status table. Does not change track membership.</p>
+<ul>
+<li>Canonical table: re-derives the whole block from live data, milestone-ordered, so the table self-heals and stays grouped.</li>
+<li>Narrative tables: updated in place.</li>
+<li>Adjacent tables are parsed separately.</li>
+</ul>
+<p><strong>Malformed rows</strong></p>
+<ul>
+<li>Rows whose cell count differs from their header are left untouched and reported as malformed.</li>
+<li>The command exits nonzero rather than risk overwriting a title with a status.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan refresh-md --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-reconcile">
 <h3><code>reconcile</code></h3>
 <p class="usage"><code>work-plan reconcile &lt;track&gt; | --all | --repo=&lt;key&gt; [--draft] [--yes]</code></p>
-<p>Update track MEMBERSHIP (the <code>github.issues</code> list in frontmatter) by syncing it against a GitHub label. Default label is <code>track/&lt;slug&gt;</code>; override per-track via <code>github.labels: [...]</code> in frontmatter. Read-only on GitHub. In an --all/--repo sweep it also detects MOVEs — an issue relabeled from one track to another in the same repo is moved (removed from the old track, added to the new). Add --draft to preview the label drift (proposed ADDs/MOVEs/FLAGs) without prompting or writing; add --yes to apply without prompting (non-interactive, e.g. from the VS Code extension; PUBLIC-repo move destinations are skipped under --yes). NOT for hand-curated tracks — see <code>refresh-md</code> if you only want to update issue state.</p>
+<p>Update track MEMBERSHIP (the <code>github.issues</code> list in frontmatter) by syncing it against a GitHub label.</p>
+<ul>
+<li>Default label is <code>track/&lt;slug&gt;</code>.</li>
+<li>Override per-track via <code>github.labels: [...]</code> in frontmatter.</li>
+<li>Read-only on GitHub.</li>
+<li>In an --all/--repo sweep it also detects MOVEs: an issue relabeled from one track to another in the same repo is removed from the old track and added to the new.</li>
+</ul>
+<p><strong>Flags</strong></p>
+<ul>
+<li>--draft: preview the label drift (proposed ADDs/MOVEs/FLAGs) without prompting or writing.</li>
+<li>--yes: apply without prompting (non-interactive, e.g. from the VS Code extension).</li>
+<li>PUBLIC-repo move destinations are skipped under --yes.</li>
+</ul>
+<p>NOT for hand-curated tracks. See <code>refresh-md</code> if you only want to update issue state.</p>
 <p class="muted">Example: <code>/work-plan reconcile --repo=myproject --draft</code></p>
 </div>
 <div class="cmd" id="cmd-coverage">
 <h3><code>coverage</code></h3>
 <p class="usage"><code>work-plan coverage [--repo=&lt;key&gt;] [--list] [--limit=N]</code></p>
-<p>Report how many open issues are not referenced by any track (per repo). --list prints issue titles (default: show 20; override with --limit=N). Read-only; derives live from gh.</p>
+<p>Report how many open issues are not referenced by any track (per repo).</p>
+<ul>
+<li>--list prints issue titles (default: show 20; override with --limit=N).</li>
+<li>Read-only; derives live from gh.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan coverage --repo=myproject --list</code></p>
 </div>
 <div class="cmd" id="cmd-duplicates">
@@ -316,19 +487,52 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-milestone-drift">
 <h3><code>milestone-drift</code></h3>
 <p class="usage"><code>work-plan milestone-drift [--repo=&lt;key&gt;] [--unranked]</code></p>
-<p>Audit each track&#x27;s hand-curated next_up queue against live GitHub (#489). Reports three kinds of rot that are invisible from inside the file, because the list still reads like a plausible order: RANKED BUT CLOSED (finished work still occupying the queue — one real track&#x27;s entire HEAD was closed issues), MILESTONE INVERSION (an issue ranked above another while carrying a LATER milestone, so the ranking and the release plan disagree), and RANKED WITH NO MILESTONE. Milestone order comes from due_on, falling back to title; when a repo&#x27;s milestones cannot be read the inversion check is SKIPPED rather than guessed. --unranked additionally lists open track issues absent from next_up — off by default, because next_up is a shortlist for most tracks (measured on 33 real tracks: ~1000 findings with it, ~30 without). Report-only always — either side of an inversion can be the wrong one, so the fix is a judgement call.</p>
+<p>Audit each track's hand-curated next_up queue against live GitHub (#489).</p>
+<p>It reports three kinds of rot. They are invisible from inside the file, because the list still reads like a plausible order.</p>
+<ul>
+<li><strong>RANKED BUT CLOSED:</strong> finished work still occupying the queue. One real track's entire HEAD was closed issues.</li>
+<li><strong>MILESTONE INVERSION:</strong> an issue ranked above another while carrying a LATER milestone, so the ranking and the release plan disagree.</li>
+<li><strong>RANKED WITH NO MILESTONE.</strong></li>
+</ul>
+<p><strong>Milestone order</strong></p>
+<ul>
+<li>Comes from due_on, falling back to title.</li>
+<li>When a repo's milestones cannot be read, the inversion check is SKIPPED rather than guessed.</li>
+</ul>
+<p><strong>--unranked</strong></p>
+<ul>
+<li>Additionally lists open track issues absent from next_up.</li>
+<li>Off by default, because next_up is a shortlist for most tracks.</li>
+<li>Measured on 33 real tracks: ~1000 findings with it, ~30 without.</li>
+</ul>
+<p>Report-only always. Either side of an inversion can be the wrong one, so the fix is a judgement call.</p>
 <p class="muted">Example: <code>/work-plan milestone-drift --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-dedupe-tiers">
 <h3><code>dedupe-tiers</code></h3>
 <p class="usage"><code>work-plan dedupe-tiers [--repo=&lt;key&gt;] [--apply]</code></p>
-<p>Remove private track copies that a shared twin in a repo&#x27;s .work-plan/ supersedes (#359). When a track is promoted to the shared tier, the private original under notes_root is sometimes left behind (bulk/manual promotion, or a failed unlink) — discover_tracks then warns &#x27;exists in both shared and private&#x27; on every run with no cleanup path. This removes the safe orphans and REFUSES any whose private copy references issue numbers the shared one lacks (no silent data loss; the invariant is issue_refs(private) ⊆ issue_refs(shared)). Covers active and archived tiers. Default is a dry-run report; --apply deletes (auto-committed to notes_root, so undoable).</p>
+<p>Remove private track copies that a shared twin in a repo's .work-plan/ supersedes (#359).</p>
+<p>When a track is promoted to the shared tier, the private original under notes_root is sometimes left behind (bulk/manual promotion, or a failed unlink). discover_tracks then warns 'exists in both shared and private' on every run, with no cleanup path.</p>
+<ul>
+<li>Removes the safe orphans.</li>
+<li>REFUSES any whose private copy references issue numbers the shared one lacks.</li>
+<li>No silent data loss: the invariant is issue_refs(private) ⊆ issue_refs(shared).</li>
+<li>Covers active and archived tiers.</li>
+<li>Default is a dry-run report.</li>
+<li>--apply deletes (auto-committed to notes_root, so undoable).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan dedupe-tiers --repo=myproject --apply</code></p>
 </div>
 <div class="cmd" id="cmd-lift-rationale">
 <h3><code>lift-rationale</code></h3>
 <p class="usage"><code>work-plan lift-rationale [--repo=&lt;key&gt;] [--track=&lt;name&gt;] [--apply]</code></p>
-<p>Move a track&#x27;s rationale out of YAML frontmatter comments and into a &#x27;## Ranking rationale&#x27; body section (#491). Writes preserve frontmatter comments, but the body is the only place rationale is VISIBLE — frontmatter comments never render, never reach the VS Code viewer, and never appear in export --json. Comments attached to a next_up entry become bullets naming that issue; section headers become paragraphs. The body is also the only place rationale is VISIBLE — frontmatter comments never render, never reach the VS Code viewer, and never appear in export --json. Dry-run by default; --apply writes.</p>
+<p>Move a track's rationale out of YAML frontmatter comments and into a '## Ranking rationale' body section (#491).</p>
+<p>Writes preserve frontmatter comments, but the body is the only place rationale is VISIBLE. Frontmatter comments never render, never reach the VS Code viewer, and never appear in export --json.</p>
+<ul>
+<li>Comments attached to a next_up entry become bullets naming that issue.</li>
+<li>Section headers become paragraphs.</li>
+<li>Dry-run by default; --apply writes.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan lift-rationale --repo=myproject --apply</code></p>
 </div>
 <h2 id="ai">AI-assisted, two-step commands</h2>
@@ -336,13 +540,37 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-group">
 <h3><code>group</code></h3>
 <p class="usage"><code>work-plan group [--milestone=X] [--label=Y] [--repo=Z] [--apply] [--limit=N]</code></p>
-<p>AI-cluster GitHub issues into thematic track files. --limit controls how many issues are shown in the prompt (default 100).</p>
+<p>AI-cluster GitHub issues into thematic track files.</p>
+<ul>
+<li>--limit controls how many issues are shown in the prompt (default 100).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan group --milestone=&#x27;v1.0.0 — Public Launch&#x27;</code></p>
 </div>
 <div class="cmd" id="cmd-auto-triage">
 <h3><code>auto-triage</code></h3>
 <p class="usage"><code>work-plan auto-triage [--repo=&lt;key&gt;] [--apply] [--json] [--heuristic] [--limit=N]</code></p>
-<p>AI-assign untracked open issues to existing tracks. Step 1 (no --apply): fetches untracked issues + existing tracks, prints an AI prompt and writes a per-repo batch file stamped with a batch_id; --json emits that batch (+ prompt + answers path) as one JSON object on stdout for the VS Code viewer instead of the human prompt. --heuristic (#373) skips the LLM entirely: it scores each issue against the candidate tracks using local signals (milestone match, track-label overlap, title/scope keyword overlap), writes the v2 answers file itself (stamped source:&quot;heuristic&quot;, abstain-first), so suggestions work with no Claude session — lower-trust, but offline. Step 2 (--apply [--repo=&lt;key&gt;]): reads the answers (v2 abstain-first shape preferred — only clear-margin suggestions are slotted; legacy v1 [{track,issues}] still accepted) and slots each assignment into track frontmatter. Complements <code>group</code> (which creates new tracks); <code>auto-triage</code> assigns to tracks that already exist. --limit controls how many untracked issues are shown (default 100).</p>
+<p>AI-assign untracked open issues to existing tracks.</p>
+<p>It complements <code>group</code>, which creates new tracks. <code>auto-triage</code> assigns to tracks that already exist.</p>
+<p><strong>Step 1 (no --apply)</strong></p>
+<ul>
+<li>Fetches untracked issues + existing tracks.</li>
+<li>Prints an AI prompt and writes a per-repo batch file stamped with a batch_id.</li>
+<li>--json emits that batch (+ prompt + answers path) as one JSON object on stdout for the VS Code viewer, instead of the human prompt.</li>
+</ul>
+<p><strong>--heuristic (#373): no LLM</strong></p>
+<ul>
+<li>Skips the LLM entirely.</li>
+<li>Scores each issue against the candidate tracks using local signals (milestone match, track-label overlap, title/scope keyword overlap).</li>
+<li>Writes the v2 answers file itself (stamped source:"heuristic", abstain-first), so suggestions work with no Claude session.</li>
+<li>Lower-trust, but offline.</li>
+</ul>
+<p><strong>Step 2 (--apply [--repo=&lt;key&gt;])</strong></p>
+<ul>
+<li>Reads the answers and slots each assignment into track frontmatter.</li>
+<li>v2 abstain-first shape is preferred: only clear-margin suggestions are slotted.</li>
+<li>Legacy v1 [{track,issues}] is still accepted.</li>
+</ul>
+<p>--limit controls how many untracked issues are shown (default 100).</p>
 <p class="muted">Example: <code>/work-plan auto-triage --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-suggest-priorities">
@@ -356,57 +584,191 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-init-repo">
 <h3><code>init-repo</code></h3>
 <p class="usage"><code>work-plan init-repo &lt;key&gt; --github=&lt;org/repo&gt; [--local=&lt;path&gt;] [--update [--clear-local]]</code></p>
-<p>Bootstrap a new repo: create &lt;notes_root&gt;/&lt;key&gt;/archive/{shipped,abandoned}/ and add the repo block to your config. With --update on an existing key, change its local/github; --update --clear-local drops the saved local path (keeps github + other fields). --clear-local and --local are mutually exclusive.</p>
+<p>Bootstrap a new repo: create &lt;notes_root&gt;/&lt;key&gt;/archive/{shipped,abandoned}/ and add the repo block to your config.</p>
+<ul>
+<li>--update on an existing key: change its local/github.</li>
+<li>--update --clear-local: drop the saved local path (keeps github + other fields).</li>
+<li>--clear-local and --local are mutually exclusive.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan init-repo myproject --github=your-org/myproject</code></p>
 </div>
 <div class="cmd" id="cmd-remove-repo">
 <h3><code>remove-repo</code></h3>
 <p class="usage"><code>work-plan remove-repo &lt;key&gt;</code></p>
-<p>Unregister a repo: delete its block from your config (config-only). The notes folder, any tracks, and the local clone are LEFT UNTOUCHED — if a notes folder or tracks reference it they&#x27;re now orphaned and can be cleaned up by hand.</p>
+<p>Unregister a repo: delete its block from your config (config-only).</p>
+<ul>
+<li>The notes folder, any tracks, and the local clone are LEFT UNTOUCHED.</li>
+<li>If a notes folder or tracks reference it, they're now orphaned and can be cleaned up by hand.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan remove-repo myproject</code></p>
 </div>
 <div class="cmd" id="cmd-set-notes-root">
 <h3><code>set-notes-root</code></h3>
 <p class="usage"><code>work-plan set-notes-root &lt;path&gt;</code></p>
-<p>Update notes_root in ~/.claude/work-plan/config.yml to an absolute path. Creates the target directory if absent. Prints a WARN if existing frontmatter&#x27;d tracks live at the old location (they won&#x27;t be moved — manual migration required). Non-interactive: safe to call from a GUI or script.</p>
+<p>Update notes_root in ~/.claude/work-plan/config.yml to an absolute path.</p>
+<ul>
+<li>Creates the target directory if absent.</li>
+<li>Prints a WARN if existing frontmatter'd tracks live at the old location. They won't be moved: manual migration required.</li>
+<li>Non-interactive: safe to call from a GUI or script.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan set-notes-root ~/Documents/work-plan-notes</code></p>
 </div>
 <div class="cmd" id="cmd-notes-vcs">
 <h3><code>notes-vcs</code></h3>
 <p class="usage"><code>work-plan notes-vcs &lt;init|enable|disable|status|undo&gt; [&lt;sha&gt;] [--no-enable] [--json]</code></p>
-<p>Opt-in LOCAL version control for the private notes_root tier — history/undo for tracks you keep on your machine, never pushed. <code>init</code> git-inits notes_root as a personal repo (initial commit of existing tracks) and turns on auto-commit; with --no-enable it inits without enabling. For safety it REFUSES a notes_root that already has a git remote or is a repo work-plan didn&#x27;t create, and only ever commits the files a command changed — private notes stay un-pushable and your unrelated edits are never swept in. <code>enable</code>/<code>disable</code> toggle auto-commit (history is kept either way). <code>status</code> reports whether notes_root is a repo, whether auto-commit is on, and the last commit (add --json for the machine-readable shape the VS Code viewer polls). <code>undo [&lt;sha&gt;]</code> reverts a commit (default HEAD) — the last edit, by default. When auto-commit is on, every track-mutating command (slot/group/handoff/close/set/…) writes an undoable commit; the shared tier is unaffected (it&#x27;s versioned by its own repo).</p>
+<p>Opt-in LOCAL version control for the private notes_root tier: history/undo for tracks you keep on your machine, never pushed.</p>
+<p><strong>Actions</strong></p>
+<ul>
+<li><code>init</code> git-inits notes_root as a personal repo (initial commit of existing tracks) and turns on auto-commit. With --no-enable it inits without enabling.</li>
+<li><code>enable</code>/<code>disable</code> toggle auto-commit (history is kept either way).</li>
+<li><code>status</code> reports whether notes_root is a repo, whether auto-commit is on, and the last commit. Add --json for the machine-readable shape the VS Code viewer polls.</li>
+<li><code>undo [&lt;sha&gt;]</code> reverts a commit (default HEAD, the last edit).</li>
+</ul>
+<p><strong>Safety</strong></p>
+<ul>
+<li>REFUSES a notes_root that already has a git remote or is a repo work-plan didn't create.</li>
+<li>Only ever commits the files a command changed.</li>
+<li>Private notes stay un-pushable and your unrelated edits are never swept in.</li>
+</ul>
+<p><strong>Auto-commit</strong></p>
+<ul>
+<li>When on, every track-mutating command (slot/group/handoff/close/set/…) writes an undoable commit.</li>
+<li>The shared tier is unaffected (it's versioned by its own repo).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan notes-vcs init</code></p>
 </div>
 <div class="cmd" id="cmd-which-repo">
 <h3><code>which-repo</code></h3>
 <p class="usage"><code>work-plan which-repo [--json]</code></p>
-<p>Resolve the current directory to one configured repo — by local clone path first, then the git <code>origin</code> remote. Prints the matched config key + GitHub slug, or reports no match. Read-only. Underlies <code>brief</code> cwd auto-scope and the VS Code viewer&#x27;s repo auto-focus.</p>
+<p>Resolve the current directory to one configured repo: by local clone path first, then the git <code>origin</code> remote.</p>
+<ul>
+<li>Prints the matched config key + GitHub slug, or reports no match.</li>
+<li>Read-only.</li>
+<li>Underlies <code>brief</code> cwd auto-scope and the VS Code viewer's repo auto-focus.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan which-repo --json</code></p>
 </div>
 <div class="cmd" id="cmd-doctor">
 <h3><code>doctor</code></h3>
 <p class="usage"><code>work-plan doctor [--json] [--fix]</code></p>
-<p>Detect drift between config.yml, local git clones, GitHub, and notes_root track frontmatter — a renamed local folder or GitHub repo that config.yml no longer matches, a non-git local path, duplicate entries, an invalid/missing notes_root, an orphaned notes folder, or a stale per-track github.repo. --fix corrects only the two mechanically-safe cases (a GitHub-confirmed rename, a stale track slug) and always re-scans afterward before deciding success. Also runs a read-only preflight first: Python 3.9+, git, gh and its sign-in, mikefarah/yq, config loading and notes_root access; text mode exits 0 healthy, 1 warning, 2 blocking, and --json adds status + checks.</p>
+<p>Detect drift between config.yml, local git clones, GitHub, and notes_root track frontmatter.</p>
+<p><strong>What it finds</strong></p>
+<ul>
+<li>a renamed local folder or GitHub repo that config.yml no longer matches</li>
+<li>a non-git local path</li>
+<li>duplicate entries</li>
+<li>an invalid/missing notes_root</li>
+<li>an orphaned notes folder</li>
+<li>a stale per-track github.repo</li>
+</ul>
+<p><strong>--fix</strong></p>
+<ul>
+<li>Corrects only the two mechanically-safe cases: a GitHub-confirmed rename, and a stale track slug.</li>
+<li>Always re-scans afterward before deciding success.</li>
+</ul>
+<p><strong>Preflight</strong></p>
+<p>It also runs a read-only preflight first:</p>
+<ul>
+<li>Python 3.9+</li>
+<li>git</li>
+<li>gh and its sign-in</li>
+<li>mikefarah/yq</li>
+<li>config loading</li>
+<li>notes_root access</li>
+</ul>
+<p>Text mode exits 0 healthy, 1 warning, 2 blocking. --json adds status + checks.</p>
 <p class="muted">Example: <code>/work-plan doctor --fix</code></p>
+</div>
+<div class="cmd" id="cmd-resume-hook">
+<h3><code>resume-hook</code></h3>
+<p class="usage"><code>work-plan resume-hook &lt;enable|disable|status&gt;</code></p>
+<p>Add a short note about where you left off when a Claude Code session starts. Off by default, Claude Code only.</p>
+<ul>
+<li><code>enable</code> shows the change to <code>~/.claude/settings.json</code>, asks first and keeps a backup.</li>
+<li>The note is added after a new session, <code>/clear</code> or a compact in a configured repo with an active track.</li>
+<li>It reads local files only. It does not call GitHub and writes nothing.</li>
+<li>Handoff text appears only when the repo was last seen as private.</li>
+<li><code>disable</code> removes only the entry it added.</li>
+<li>After a plugin update moves its folder, <code>status</code> says <code>stale</code>: run <code>enable</code> again.</li>
+<li><code>work-plan orient --resume</code> prints the same note by hand.</li>
+</ul>
+<p class="muted">Example: <code>/work-plan resume-hook enable</code></p>
 </div>
 <h2 id="sharing">Shared tracks</h2>
 <p>These commands publish tracks to a repo&#x27;s shared tier on a canonical plan branch.</p>
 <div class="cmd" id="cmd-plan-branch">
 <h3><code>plan-branch</code></h3>
 <p class="usage"><code>work-plan plan-branch &lt;init|status|sync|push&gt; &lt;repo&gt; [--branch=&lt;name&gt;] [--confirm=&lt;token&gt;] [--dry-run] [--json]</code></p>
-<p>Set up and share a repo&#x27;s canonical SHARED-tier plan branch (#260). The shared <code>.work-plan/</code> tier is pinned to ONE per-repo <code>plan_branch</code>, read/written through a dedicated git worktree, so planning never diverges across code branches or pollutes PR / deploy diffs. <code>init &lt;repo&gt;</code> creates that branch + a <code>.work-plan/</code> skeleton (default an ORPHAN <code>work-plan/plan</code>, zero shared history with code like gh-pages; override with --branch) and records <code>plan_branch</code> in config — or CONNECTS to a teammate&#x27;s already-published branch if one exists. init is LOCAL ONLY (no push). <code>status &lt;repo&gt;</code> reports whether the branch exists, is published to origin, and how many commits are unpushed (--json for the machine shape). <code>sync &lt;repo&gt;</code> fetches origin and fast-forwards your local plan worktree so a teammate&#x27;s pushed changes show up (#426); it only moves a behind-only branch, leaves a dirty or diverged worktree alone and says what to do, and --dry-run reports without moving it (--json for the machine shape). <code>push &lt;repo&gt;</code> shares it: on a PUBLIC repo it prints a confirm heads-up + token and exits (re-run with --confirm=&lt;token&gt;); --dry-run previews the commits that would push. Requires a repo registered via init-repo with a local clone path.</p>
+<p>Set up and share a repo's canonical SHARED-tier plan branch (#260).</p>
+<p>The shared <code>.work-plan/</code> tier is pinned to ONE per-repo <code>plan_branch</code>, read/written through a dedicated git worktree. Planning never diverges across code branches or pollutes PR / deploy diffs.</p>
+<p>Requires a repo registered via init-repo with a local clone path.</p>
+<p><strong>init &lt;repo&gt;</strong></p>
+<ul>
+<li>Creates that branch + a <code>.work-plan/</code> skeleton and records <code>plan_branch</code> in config.</li>
+<li>Default is an ORPHAN <code>work-plan/plan</code> (zero shared history with code, like gh-pages). Override with --branch.</li>
+<li>Or CONNECTS to a teammate's already-published branch if one exists.</li>
+<li>LOCAL ONLY (no push).</li>
+</ul>
+<p><strong>status &lt;repo&gt;</strong></p>
+<ul>
+<li>Reports whether the branch exists, is published to origin, and how many commits are unpushed.</li>
+<li>--json for the machine shape.</li>
+</ul>
+<p><strong>sync &lt;repo&gt; (#426)</strong></p>
+<ul>
+<li>Fetches origin and fast-forwards your local plan worktree so a teammate's pushed changes show up.</li>
+<li>Only moves a behind-only branch.</li>
+<li>Leaves a dirty or diverged worktree alone and says what to do.</li>
+<li>--dry-run reports without moving it.</li>
+<li>--json for the machine shape.</li>
+</ul>
+<p><strong>push &lt;repo&gt;</strong></p>
+<ul>
+<li>Shares the branch.</li>
+<li>On a PUBLIC repo it prints a confirm heads-up + token and exits (re-run with --confirm=&lt;token&gt;).</li>
+<li>--dry-run previews the commits that would push.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-branch init work-plan-toolkit</code></p>
 </div>
 <div class="cmd" id="cmd-push-track">
 <h3><code>push-track</code></h3>
 <p class="usage"><code>work-plan push-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--no-push] [--confirm=&lt;token&gt;]</code></p>
-<p>Promote a PRIVATE track (local-only, in notes_root) to the repo&#x27;s SHARED tier and publish it (#306). Moves the track&#x27;s <code>.md</code> into the repo&#x27;s <code>.work-plan/</code> (on its <code>plan_branch</code>, via a worktree), removes the private copy so it isn&#x27;t duplicated, commits to the plan branch, and pushes — unless <code>--no-push</code> (keeps it local). The tier is derived from location, so this is a file move, not a frontmatter edit. Requires the repo to have a local clone + a <code>plan_branch</code> (if the plan is in the normal checkout, it says how to share the file by hand; with no shared plan, it suggests <code>plan-branch init</code>). Pushing to a PUBLIC repo makes the track world-visible, so the push is confirm-token gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>).</p>
+<p>Promote a PRIVATE track (local-only, in notes_root) to the repo's SHARED tier and publish it (#306).</p>
+<p><strong>What happens</strong></p>
+<ol>
+<li>Moves the track's <code>.md</code> into the repo's <code>.work-plan/</code> (on its <code>plan_branch</code>, via a worktree).</li>
+<li>Removes the private copy so it isn't duplicated.</li>
+<li>Commits to the plan branch.</li>
+<li>Pushes, unless <code>--no-push</code> (keeps it local).</li>
+</ol>
+<p>The tier is derived from location, so this is a file move, not a frontmatter edit.</p>
+<p><strong>Requirements</strong></p>
+<ul>
+<li>The repo has a local clone + a <code>plan_branch</code>.</li>
+<li>If the plan is in the normal checkout, it says how to share the file by hand.</li>
+<li>With no shared plan, it suggests <code>plan-branch init</code>.</li>
+</ul>
+<p><strong>Public repos</strong></p>
+<p>Pushing to a PUBLIC repo makes the track world-visible, so the push is confirm-token gated. It prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>.</p>
 <p class="muted">Example: <code>/work-plan push-track my-feature --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-unshare-track">
 <h3><code>unshare-track</code></h3>
 <p class="usage"><code>work-plan unshare-track &lt;track | track@repo&gt; [--repo=&lt;key&gt;] [--no-push] | --all --repo=&lt;key&gt; [--no-push]</code></p>
-<p>Take a SHARED track back to the PRIVATE tier, the inverse of <code>push-track</code> (#349). Moves the track&#x27;s <code>.md</code> from the repo&#x27;s <code>.work-plan/</code> into <code>notes_root/&lt;repo&gt;/</code>, commits the removal to the <code>plan_branch</code>, and pushes, unless <code>--no-push</code>. <code>--all --repo=&lt;key&gt;</code> demotes every shared track in that repo in one commit. No content is deleted (the plan survives locally). This hides the track from the plan branch going forward; it does NOT unpublish it. The old copy stays in the branch&#x27;s git history and teammates who already pulled keep theirs. On a public repo, treat any sensitive text as already exposed. A track already private is a no-op.</p>
+<p>Take a SHARED track back to the PRIVATE tier, the inverse of <code>push-track</code> (#349).</p>
+<ul>
+<li>Moves the track's <code>.md</code> from the repo's <code>.work-plan/</code> into <code>notes_root/&lt;repo&gt;/</code>.</li>
+<li>Commits the removal to the <code>plan_branch</code> and pushes, unless <code>--no-push</code>.</li>
+<li><code>--all --repo=&lt;key&gt;</code> demotes every shared track in that repo in one commit.</li>
+<li>No content is deleted (the plan survives locally).</li>
+<li>A track already private is a no-op.</li>
+</ul>
+<p><strong>Warning: this does not unpublish</strong></p>
+<ul>
+<li>It hides the track from the plan branch going forward; it does NOT unpublish it.</li>
+<li>The old copy stays in the branch's git history, and teammates who already pulled keep theirs.</li>
+<li>On a public repo, treat any sensitive text as already exposed.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan unshare-track --all --repo=myproject</code></p>
 </div>
 <h2 id="plans">Plan and spec documents</h2>
@@ -414,51 +776,136 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-plan-status">
 <h3><code>plan-status</code></h3>
 <p class="usage"><code>work-plan plan-status [--repo=&lt;key&gt;] [--json] [--stamp [--draft]] [--llm [--apply]] [--archive | --issues] [--draft] [--since-days=N] [--type=plan|spec]</code></p>
-<p>Reach a verdict on every plan/spec doc in a repo by correlating each plan&#x27;s declared file-manifest (Create/Modify/Test paths) against the filesystem + git — not the unreliable checkboxes. Read-only: reports ✅ shipped / 🟡 partial / 💀 dead / 👻 manifest-less. --json for machine output. Add --stamp to write each verdict into its doc as an idempotent status header (--draft previews without writing). Add --llm for a two-step AI pass that judges prose/ambiguous docs (writes a prompt; you save JSON to the cache; re-run with --llm --apply). --archive moves dead plans to archive/abandoned/ (gated); --issues opens a GitHub issue per partial plan listing its unsatisfied files (gated). Both honor --draft.</p>
+<p>Reach a verdict on every plan/spec doc in a repo. It correlates each plan's declared file-manifest (Create/Modify/Test paths) against the filesystem + git, not the unreliable checkboxes.</p>
+<p>Read-only. Verdicts:</p>
+<ul>
+<li>✅ shipped</li>
+<li>🟡 partial</li>
+<li>💀 dead</li>
+<li>👻 manifest-less</li>
+</ul>
+<p><strong>Flags</strong></p>
+<ul>
+<li>--json: machine output.</li>
+<li>--stamp: write each verdict into its doc as an idempotent status header (--draft previews without writing).</li>
+<li>--llm: a two-step AI pass that judges prose/ambiguous docs. It writes a prompt; you save JSON to the cache; re-run with --llm --apply.</li>
+<li>--archive: move dead plans to archive/abandoned/ (gated).</li>
+<li>--issues: open a GitHub issue per partial plan listing its unsatisfied files (gated).</li>
+<li>Both --archive and --issues honor --draft.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-status --repo=myproject</code></p>
 </div>
 <div class="cmd" id="cmd-plan-confirm">
 <h3><code>plan-confirm</code></h3>
 <p class="usage"><code>work-plan plan-confirm --repo=&lt;key&gt; --verdict=shipped|partial|dead [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
-<p>Affirm a human verdict on ONE plan/spec doc by writing <code>verdict_override</code> into its YAML frontmatter — FRONTMATTER-ONLY (never the body, manifest, checkboxes, or status banner) (#286). plan-status then pins that verdict over the mechanical one and silences the &#x27;shipped but boxes unchecked&#x27; lie-gap. Use when a plan genuinely shipped but its phase checkboxes were never ticked, so the red lie-gap X is a false alarm. <code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>. On a PUBLIC repo it prints a confirm heads-up + token and exits (re-run with --confirm=&lt;token&gt;) — the VS Code viewer surfaces this as a modal. --clear removes the override.</p>
+<p>Affirm a human verdict on ONE plan/spec doc (#286).</p>
+<p>Use it when a plan genuinely shipped but its phase checkboxes were never ticked, so the red lie-gap X is a false alarm.</p>
+<ul>
+<li>Writes <code>verdict_override</code> into its YAML frontmatter.</li>
+<li>FRONTMATTER-ONLY: never the body, manifest, checkboxes, or status banner.</li>
+<li>plan-status then pins that verdict over the mechanical one and silences the 'shipped but boxes unchecked' lie-gap.</li>
+<li><code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>.</li>
+<li>On a PUBLIC repo it prints a confirm heads-up + token and exits (re-run with --confirm=&lt;token&gt;). The VS Code viewer surfaces this as a modal.</li>
+<li>--clear removes the override.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-confirm --repo=myproject --verdict=shipped -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-ack">
 <h3><code>plan-ack</code></h3>
 <p class="usage"><code>work-plan plan-ack --repo=&lt;key&gt; [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
-<p>Persist an acknowledgment into ONE plan/spec doc&#x27;s YAML <strong>frontmatter only</strong> (<code>acknowledged: true</code>) — never the body/manifest/checkboxes/banner (#286). Unlike the VS Code viewer&#x27;s default ack (per-machine, ephemeral <code>workspaceState</code>), this is durable + shared: it&#x27;s committed with the repo, and <code>plan-status</code> reads it back to demote the doc. <code>&lt;rel&gt;</code> is the repo-relative doc path. Public-repo gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>). <code>--clear</code> removes it.</p>
+<p>Persist an acknowledgment into ONE plan/spec doc's YAML <strong>frontmatter only</strong> (<code>acknowledged: true</code>), never the body/manifest/checkboxes/banner (#286).</p>
+<p>The VS Code viewer's default ack is per-machine, ephemeral <code>workspaceState</code>. This one is durable + shared.</p>
+<ul>
+<li>It's committed with the repo.</li>
+<li><code>plan-status</code> reads it back to demote the doc.</li>
+<li><code>&lt;rel&gt;</code> is the repo-relative doc path.</li>
+<li>Public-repo gated (prints <code>needs_confirm</code> + token; re-run with <code>--confirm=&lt;token&gt;</code>).</li>
+<li><code>--clear</code> removes it.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-ack --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-baseline">
 <h3><code>plan-baseline</code></h3>
 <p class="usage"><code>work-plan plan-baseline --repo=&lt;key&gt; [--clear] [--confirm=&lt;token&gt;] -- &lt;rel&gt;</code></p>
-<p>Stamp the CURRENT computed verdict into ONE plan/spec doc&#x27;s YAML <strong>frontmatter only</strong> as a drift baseline (<code>verdict_baseline</code>) (#286). Distinct from <code>plan-confirm</code> (a human pin) and the body banner. <code>plan-status</code> then flags <strong>drift</strong> when the live verdict diverges from the baseline — catching a once-shipped plan that silently regressed (its declared files were deleted/moved). The baseline value is computed authoritatively here. A plan that lists no files, or mostly files outside the repo, is refused: there is nothing to watch. So is a plan with a confirmed verdict, which silences drift. Public-repo gated; <code>--clear</code> removes it. <code>verdict_override</code>, if present, suppresses drift.</p>
+<p>Stamp the CURRENT computed verdict into ONE plan/spec doc's YAML <strong>frontmatter only</strong> as a drift baseline (<code>verdict_baseline</code>) (#286).</p>
+<p>It is distinct from <code>plan-confirm</code> (a human pin) and the body banner.</p>
+<ul>
+<li><code>plan-status</code> then flags <strong>drift</strong> when the live verdict diverges from the baseline.</li>
+<li>This catches a once-shipped plan that silently regressed (its declared files were deleted/moved).</li>
+<li>The baseline value is computed authoritatively here.</li>
+<li>Public-repo gated; <code>--clear</code> removes it.</li>
+<li><code>verdict_override</code>, if present, suppresses drift.</li>
+</ul>
+<p><strong>Refused plans</strong></p>
+<ul>
+<li>A plan that lists no files, or mostly files outside the repo: there is nothing to watch.</li>
+<li>A plan with a confirmed verdict, which silences drift.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-baseline --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-archive">
 <h3><code>plan-archive</code></h3>
 <p class="usage"><code>work-plan plan-archive --repo=&lt;key&gt; [--draft] [--yes] [--json] -- &lt;rel&gt;</code></p>
-<p>Archive ONE plan/spec doc whose effective verdict is shipped: history-preserving <code>git mv</code> into archive/shipped/. Refuses non-shipped docs; skips (never overwrites) a name collision. --draft previews; --yes skips the prompt for non-interactive callers (the VS Code viewer); --json emits a single {action,rel,outcome,dest} object. <code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>.</p>
+<p>Archive ONE plan/spec doc whose effective verdict is shipped: history-preserving <code>git mv</code> into archive/shipped/.</p>
+<ul>
+<li>Refuses non-shipped docs.</li>
+<li>Skips (never overwrites) a name collision.</li>
+<li>--draft previews.</li>
+<li>--yes skips the prompt for non-interactive callers (the VS Code viewer).</li>
+<li>--json emits a single {action,rel,outcome,dest} object.</li>
+<li><code>&lt;rel&gt;</code> is the repo-relative doc path from <code>plan-status --json</code>.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-archive --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <div class="cmd" id="cmd-plan-unarchive">
 <h3><code>plan-unarchive</code></h3>
 <p class="usage"><code>work-plan plan-unarchive --repo=&lt;key&gt; [--draft] [--yes] [--json] -- &lt;rel&gt;</code></p>
-<p>Restore ONE archived plan/spec doc back OUT of archive/&lt;kind&gt;/ to its live location — the inverse of plan-archive (#388). Refuses (never overwrites) a collision with a live doc of the same name. Git-aware staged/local move. --draft previews; --yes / --json for non-interactive callers. <code>&lt;rel&gt;</code> is the archived doc&#x27;s repo-relative path (from <code>plan-status --json --include-archived</code>).</p>
+<p>Restore ONE archived plan/spec doc back OUT of archive/&lt;kind&gt;/ to its live location, the inverse of plan-archive (#388).</p>
+<ul>
+<li>Refuses (never overwrites) a collision with a live doc of the same name.</li>
+<li>Git-aware staged/local move.</li>
+<li>--draft previews.</li>
+<li>--yes / --json for non-interactive callers.</li>
+<li><code>&lt;rel&gt;</code> is the archived doc's repo-relative path (from <code>plan-status --json --include-archived</code>).</li>
+</ul>
 <p class="muted">Example: <code>/work-plan plan-unarchive --repo=myproject -- docs/superpowers/plans/archive/shipped/2026-03-16-project-summary-ui.md</code></p>
 </div>
 <h2 id="github-writes">Commands that write to GitHub</h2>
 <p>These are the only commands that change GitHub issues, alongside plan-status --issues. Each one is opt-in.</p>
 <div class="cmd" id="cmd-close-issue">
 <h3><code>close-issue</code></h3>
-<p class="usage"><code>work-plan close-issue --repo=&lt;key|slug&gt; [--reason=completed|not_planned] [--comment=&lt;text&gt;] -- &lt;number&gt;</code></p>
-<p>⚠️ A GitHub-mutating command (others: <code>in-progress</code>, <code>plan-status --issues</code>) — closes a GitHub issue via <code>gh issue close</code> (most of the toolkit is read-only on GitHub). PRs merged to <code>dev</code> don&#x27;t auto-close issues (GitHub auto-closes only from the default branch), so done-but-OPEN issues pile up; this closes one. <code>--reason</code> maps to GitHub&#x27;s completed/not-planned; <code>--comment</code> posts a closing note. <code>--repo</code> takes a config key or an org/repo slug. The VS Code viewer gates this behind a mandatory &#x27;Close on GitHub?&#x27; modal on every close.</p>
+<p class="usage"><code>work-plan close-issue --repo=&lt;key|slug&gt; [--reason=completed|not_planned] [--comment=&lt;text&gt;] [--verify &quot;&lt;cmd&gt;&quot;] [--confirm=&lt;token&gt;] -- &lt;number&gt;</code></p>
+<p>⚠️ A GitHub-mutating command: closes a GitHub issue via <code>gh issue close</code>.</p>
+<p>The others are <code>in-progress</code> and <code>plan-status --issues</code>. Most of the toolkit is read-only on GitHub.</p>
+<p>PRs merged to <code>dev</code> don't auto-close issues (GitHub auto-closes only from the default branch), so done-but-OPEN issues pile up. This closes one.</p>
+<ul>
+<li><code>--reason</code> maps to GitHub's completed/not-planned.</li>
+<li><code>--comment</code> posts a closing note.</li>
+<li><code>--repo</code> takes a config key or an org/repo slug.</li>
+<li>The VS Code viewer gates this behind a mandatory 'Close on GitHub?' modal on every close.</li>
+</ul>
+<p><strong>--verify</strong></p>
+<ul>
+<li>Runs your command in the repo's local clone. The issue closes only if it exits 0.</li>
+<li>Needs exactly one configured local clone for the repo.</li>
+<li>No shell runs it, so <code>&amp;&amp;</code>, <code>;</code> and <code>|</code> are refused.</li>
+<li>The limit is 5 minutes.</li>
+<li>The closing comment records the command.</li>
+<li>On failure, the last 20 output lines are printed and nothing changes.</li>
+<li>A public or unknown repo needs <code>--confirm=&lt;token&gt;</code> first.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan close-issue --repo=stylusnexus/work-plan-toolkit --reason=completed --comment=&#x27;Closed via dev merge&#x27; -- 287</code></p>
 </div>
 <div class="cmd" id="cmd-in-progress">
 <h3><code>in-progress</code></h3>
 <p class="usage"><code>work-plan in-progress &lt;n&gt; [--clear] [--repo=&lt;key|slug&gt;] [--confirm=&lt;token&gt;]</code></p>
-<p>Mark a tracked GitHub issue as in-progress by adding the <code>work-plan:in-progress</code> label (or remove it with --clear). Repo-scoped: resolves &lt;n&gt; to the one tracked repo that lists it, or pass --repo to disambiguate. The label is auto-created. Writes into a PUBLIC repo only with a confirm token (prints {needs_confirm, token} otherwise — the VS Code viewer surfaces it as a modal). brief/orient/the viewer also derive in-progress for free from a hot feat/&lt;n&gt;- or fix/&lt;n&gt;- branch.</p>
+<p>Mark a tracked GitHub issue as in-progress by adding the <code>work-plan:in-progress</code> label (or remove it with --clear).</p>
+<ul>
+<li>Repo-scoped: resolves &lt;n&gt; to the one tracked repo that lists it, or pass --repo to disambiguate.</li>
+<li>The label is auto-created.</li>
+<li>Writes into a PUBLIC repo only with a confirm token (prints {needs_confirm, token} otherwise). The VS Code viewer surfaces it as a modal.</li>
+<li>brief/orient/the viewer also derive in-progress for free from a hot feat/&lt;n&gt;- or fix/&lt;n&gt;- branch.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan in-progress 271</code></p>
 </div>
 <h2 id="viewer">Read surfaces for the VS Code extension</h2>
@@ -466,30 +913,64 @@ footer.site ul{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:w
 <div class="cmd" id="cmd-export">
 <h3><code>export</code></h3>
 <p class="usage"><code>work-plan export --json</code></p>
-<p>Emit the viewer-ready JSON read surface (schema 1): every frontmatter&#x27;d track with repo, tier, status, visibility, blockers, next_up, an open/closed rollup, and per-issue state/assignee/milestone. Read-only; derives live from gh. Consumed by the VS Code extension.</p>
+<p>Emit the viewer-ready JSON read surface (schema 1). Consumed by the VS Code extension.</p>
+<p>It covers every frontmatter'd track with:</p>
+<ul>
+<li>repo, tier, status, visibility</li>
+<li>blockers, next_up</li>
+<li>an open/closed rollup</li>
+<li>per-issue state/assignee/milestone</li>
+</ul>
+<p>Read-only; derives live from gh.</p>
 <p class="muted">Example: <code>/work-plan export --json</code></p>
 </div>
 <div class="cmd" id="cmd-list-open-issues">
 <h3><code>list-open-issues</code></h3>
 <p class="usage"><code>work-plan list-open-issues --repo=&lt;owner/name&gt; [--exclude=&lt;csv-issue-numbers&gt;]</code></p>
-<p>Emit a repo&#x27;s OPEN issues as JSON ({repo, issues:[{number,title,state,assignee,milestone}]}) — the same issue shape as export. Read-only; derives live from gh. --repo takes a bare org/repo slug; --exclude drops the given issue numbers (the viewer passes a track&#x27;s current issues so already-slotted ones don&#x27;t reappear). Unlike export&#x27;s <code>untracked</code>, this includes issues tracked by OTHER tracks, since those are valid slot targets.</p>
+<p>Emit a repo's OPEN issues as JSON, in the same issue shape as export: <code>{repo, issues:[{number,title,state,assignee,milestone}]}</code>.</p>
+<ul>
+<li>Read-only; derives live from gh.</li>
+<li>--repo takes a bare org/repo slug.</li>
+<li>--exclude drops the given issue numbers. The viewer passes a track's current issues so already-slotted ones don't reappear.</li>
+<li>Unlike export's <code>untracked</code>, this includes issues tracked by OTHER tracks, since those are valid slot targets.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan list-open-issues --repo=stylusnexus/work-plan-toolkit --exclude=87,91</code></p>
 </div>
 <div class="cmd" id="cmd-list-prs">
 <h3><code>list-prs</code></h3>
 <p class="usage"><code>work-plan list-prs --repo=&lt;key&gt; [--json]</code></p>
-<p>Emit a configured repo&#x27;s OPEN pull requests as JSON ({repo_key, repo, prs:[{number,title,url,author,is_draft,head_ref,base_ref,updated_at,review_decision,checks,mergeable,closes_issues}], total_count, truncated, error, error_kind, github_rate_limit}). Read-only; one gh GraphQL query. Holds the 50 most recently updated; truncated is true when there are more. A failed fetch exits non-zero with error_kind (config, fetch or rate_limit), never an empty success. Output is always JSON.</p>
+<p>Emit a configured repo's OPEN pull requests as JSON. Output is always JSON.</p>
+<p>Shape: <code>{repo_key, repo, prs:[{number,title,url,author,is_draft,head_ref,base_ref,updated_at,review_decision,checks,mergeable,closes_issues}], total_count, truncated, error, error_kind, github_rate_limit}</code></p>
+<ul>
+<li>Read-only; one gh GraphQL query.</li>
+<li>Holds the 50 most recently updated; truncated is true when there are more.</li>
+<li>A failed fetch exits non-zero with error_kind (config, fetch or rate_limit), never an empty success.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan list-prs --repo=work-plan-toolkit --json</code></p>
 </div>
 <div class="cmd" id="cmd-auth-status">
 <h3><code>auth-status</code></h3>
 <p class="usage"><code>work-plan auth-status [--json]</code></p>
-<p>Report whether gh is installed and signed in to GitHub, using a read-only gh auth status probe. --json emits gh_present, authenticated, probe_ok, user and error. Exit codes: 0 signed in, 1 gh present but not signed in, 2 gh not found, 3 the probe could not reach a verdict (for example a network failure), which callers treat as unverified rather than signed out.</p>
+<p>Report whether gh is installed and signed in to GitHub, using a read-only gh auth status probe.</p>
+<p>--json emits gh_present, authenticated, probe_ok, user and error.</p>
+<p><strong>Exit codes</strong></p>
+<ul>
+<li>0: signed in</li>
+<li>1: gh present but not signed in</li>
+<li>2: gh not found</li>
+<li>3: the probe could not reach a verdict (for example a network failure). Callers treat this as unverified rather than signed out.</li>
+</ul>
 <p class="muted">Example: <code>/work-plan auth-status --json</code></p>
 </div>
 
 <h2 id="public-repo-gate">The public-repo confirm gate</h2>
-<p>Every write into a public repository, or one whose visibility <code>gh</code> cannot determine, stops and prints <code>{"needs_confirm": true, "reason": …, "token": …}</code> without changing anything; re-run with <code>--confirm=&lt;token&gt;</code> to proceed. Private repositories write straight through. Set <code>assume_private_when_unknown: true</code> in <code>config.yml</code> to skip the prompt only for unknown visibility; public repositories always prompt.</p>
+<p>Every write into a public repository, or one whose visibility <code>gh</code> cannot determine, stops without changing anything. It prints <code>{"needs_confirm": true, "reason": …, "token": …}</code>.</p>
+<ul>
+<li>Re-run with <code>--confirm=&lt;token&gt;</code> to proceed.</li>
+<li>Private repositories write straight through.</li>
+<li>Set <code>assume_private_when_unknown: true</code> in <code>config.yml</code> to skip the prompt only for unknown visibility.</li>
+<li>Public repositories always prompt.</li>
+</ul>
 <p>Back to the <a href="../">work-plan toolkit overview</a> or the <a href="../vs-code-extension/">Work Plan Viewer extension</a>.</p>
 
 </main>
