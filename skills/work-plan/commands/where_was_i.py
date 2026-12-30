@@ -18,8 +18,10 @@ Add `--pick` to force the interactive track picker instead of cwd-snapshot mode.
 
 No closed/merged dump — that's what the GitHub issue list is for.
 """
+import json
 import re
 import subprocess
+import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -41,7 +43,35 @@ RULE_CHAR = "─"
 RULE_WIDTH = 57
 
 
+def _resume(hook: bool) -> int:
+    """Session-start note. Always exits 0: a session must never fail on it."""
+    try:
+        from lib.config import DEFAULT_CONFIG_PATH
+        from lib.resume_note import build_note
+        if not DEFAULT_CONFIG_PATH.exists():  # loading would seed one
+            return 0
+        start = Path.cwd()
+        if hook and not sys.stdin.isatty():
+            raw = getattr(sys.stdin, "buffer", None)  # Claude Code sends UTF-8
+            payload = json.loads((raw.read().decode("utf-8") if raw else sys.stdin.read()) or "{}")
+            start = Path(payload.get("cwd") or start)
+        note = build_note(load_config(), start)
+        if note and hook:
+            print(json.dumps({
+                "systemMessage": "work-plan: resume note added to this session.",
+                "hookSpecificOutput": {"hookEventName": "SessionStart",
+                                       "additionalContext": note}}))
+        elif note:
+            encoding = sys.stdout.encoding or "utf-8"
+            print(note.encode(encoding, "replace").decode(encoding))
+    except Exception:
+        pass
+    return 0
+
+
 def run(args: list[str]) -> int:
+    if "--resume" in args:
+        return _resume("--hook" in args)
     flags, positional = parse_flags(args, {"--pick", "--repo"})
     track_arg = positional[0] if positional else None
     repo_flag = flags.get("--repo") if flags.get("--repo") is not True else None

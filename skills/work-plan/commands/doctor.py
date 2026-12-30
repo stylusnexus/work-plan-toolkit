@@ -24,6 +24,7 @@ from lib.github_state import repo_full_name
 from lib.notes_vcs import dirty_paths_checked, auto_commit
 from lib.preflight import run_preflight, overall_status, read_version, FAIL, WARN
 from lib.prompts import parse_flags
+from lib import resume_hook
 from lib.tracks import iter_private_track_paths
 
 _FATAL_EXCEPTIONS = (
@@ -483,6 +484,14 @@ def _print_preflight(checks: list) -> None:
         print(f"All {ran} preflight checks passed.")
 
 
+def _print_resume_hook() -> None:
+    try:
+        state = resume_hook.state()
+    except resume_hook.SettingsError:
+        state = "unknown (settings.json cannot be read)"
+    print(f"INFO: resume hook: {state}")
+
+
 def run(args: list) -> int:
     flags, _ = parse_flags(args, {"--json", "--fix"})
     want_json = bool(flags.get("--json"))
@@ -542,6 +551,7 @@ def run(args: list) -> int:
         return 0
 
     _print_preflight(checks)
+    _print_resume_hook()
     for a in attempts:
         thing = a["key"] or f"{a['folder']}/{a['track']}"
         if a["fixed"]:
