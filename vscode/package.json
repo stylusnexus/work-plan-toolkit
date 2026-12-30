@@ -479,6 +479,11 @@
         "category": "Work Plan"
       },
       {
+        "command": "workPlan.startInClaude",
+        "title": "Start in Claude Code",
+        "category": "Work Plan"
+      },
+      {
         "command": "workPlan.handoff",
         "title": "Wrap Up Session — Log & Handoff",
         "category": "Work Plan"
@@ -632,6 +637,11 @@
         },
         {
           "command": "workPlan.orient",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "1_workPlanSession@1"
+        },
+        {
+          "command": "workPlan.startInClaude",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
           "group": "1_workPlanSession@1"
         },

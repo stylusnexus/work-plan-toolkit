@@ -90,6 +90,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 - `brief [--repo=<key>]`: Multi-track snapshot with time-aware framing.
 - `where-was-i (alias: orient) [track | track@repo] [--pick] [--repo=<key>]`: Re-orient.
+- `resume-hook <enable|disable|status>`: Opt in to a Claude Code session-start hook that adds a short resume note for the folder's track. Off by default.
 - `handoff [track] [--set-next 1,2,3 | --auto-next] [--interactive]`: Wrap up a session: capture touched/next/blockers, update body status table.
 - `hygiene [--yes] [--no-duplicates] [--repo=<key>] [--timeout=N]`: Weekly cleanup wrapper: refresh-md + reconcile + dedupe-tiers (report-only) + milestone-drift (report-only) + duplicates.
 

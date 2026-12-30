@@ -28,6 +28,7 @@ import type { Track, Issue, PlanDoc } from "./model.ts";
 import { trackedIssueNumbers, collectMilestones, trackKey, trackRepoQualifier } from "./model.ts";
 import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel.ts";
 import { readSuggestions } from "./suggestions.ts";
+import { openInClaude, startPrompt, type ClaudeOpenDeps } from "./claudeOpen.ts";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
 import { pickText } from "./quickPickText.ts";
@@ -1045,6 +1046,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
 
   // Output channel for reconcile draft output (created once; disposed via subscriptions).
   const outputChannel = vscode.window.createOutputChannel("Work Plan");
+  const claudeDeps: ClaudeOpenDeps = {
+    extensionInstalled: () => !!vscode.extensions.getExtension("anthropic.claude-code"),
+    commands: () => vscode.commands.getCommands(true),
+    execute: (command, ...args) => vscode.commands.executeCommand(command, ...args),
+    copy: (text) => vscode.env.clipboard.writeText(text),
+  };
   context.subscriptions.push(outputChannel);
 
   // -------------------------------------------------------------------------
@@ -2201,24 +2208,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       outputChannel.append(scan.prompt);
 
       const done = `${scan.untracked.length} untracked issue(s) in ${repo}; suggestions appear under Untracked once the agent saves its answers.`;
-      // The command is internal to that extension, so a rename or a failed call
-      // falls through to the clipboard instead of leaving the user with nothing.
-      const claudeCmd = "claude-vscode.primaryEditor.open";
-      if (
-        vscode.extensions.getExtension("anthropic.claude-code") &&
-        (await vscode.commands.getCommands(true)).includes(claudeCmd)
-      ) {
-        try {
-          await vscode.commands.executeCommand(claudeCmd, undefined, scan.prompt);
-          vscode.window.showInformationMessage(
-            `Work Plan: opened Claude Code with the prompt. Review and send it — ${done}`,
-          );
-          return;
-        } catch {
-          // fall through to the clipboard path
-        }
+      if ((await openInClaude(scan.prompt, claudeDeps)) === "claude") {
+        vscode.window.showInformationMessage(
+          `Work Plan: opened Claude Code with the prompt. Review and send it — ${done}`,
+        );
+        return;
       }
-      await vscode.env.clipboard.writeText(scan.prompt);
       const choice = await vscode.window.showInformationMessage(
         `Work Plan: prompt copied to the clipboard. Paste it into your agent — ${done}`,
         "Show Prompt",
@@ -3410,6 +3405,38 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
           ? `Work Plan: ${err.message}`
           : `Work Plan: where-was-i failed — ${String(err)}`;
         vscode.window.showErrorMessage(msg);
+      }
+    }),
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand("workPlan.startInClaude", async (node?: TrackNode) => {
+      try {
+        const trackObj = await resolveTrack(node);
+        if (!trackObj) return;
+        const repoKey = repoKeyForTrack(trackObj);
+        const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
+        const result = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Work Plan: preparing ${trackObj.name}…`,
+            cancellable: false,
+          },
+          () => runner(args),
+        );
+        if (result.code !== 0) {
+          throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
+        }
+        const opened = await openInClaude(startPrompt(trackObj.name, result.stdout), claudeDeps);
+        vscode.window.showInformationMessage(
+          opened === "claude"
+            ? "Work Plan: opened Claude Code. Review the text, then send it."
+            : "Work Plan: Claude Code did not open. The text is on your clipboard.",
+        );
+      } catch (err: unknown) {
+        vscode.window.showErrorMessage(
+          `Work Plan: start in Claude Code failed — ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }),
   );
