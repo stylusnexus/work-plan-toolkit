@@ -6,6 +6,58 @@ to `main` — from that PR's title and body. Don't hand-edit below the marker.
 
 <!-- new entries inserted below -->
 
+## 2026.12.30+bc8b667 — 2026-12-30 (#714)
+
+chore(deps): bump minimatch from 11.0.13 to 11.0.31 in /vscode
+
+Bumps [minimatch](https://github.com/isaacs/minimatch) from 11.0.13 to 11.0.31.
+<details>
+<summary>Commits</summary>
+<ul>
+<li><a href="https://github.com/isaacs/minimatch/commit/cdcd3ab3aefed6df9b4b510b26ddf3313c7071ab"><code>cdcd3ab</code></a> 11.0.31</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/27fca454c2693a9710c665d03307509e5f91ca02"><code>27fca45</code></a> Do not scan again for an end that is not there</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/30fd4df98c85380266d648306438587ab7e77ead"><code>30fd4df</code></a> test: set the platform in the literal backslash test</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/391ff8d8743d941d05ea76eaca8dfc827b8e87a9"><code>391ff8d</code></a> 11.0.30</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/9a2309cd4ee2b36c1d338bb67404945f34654645"><code>9a2309c</code></a> update <code>@​isaacs/nonrecursive-glob-match</code></li>
+<li><a href="https://github.com/isaacs/minimatch/commit/1c5e671a43f6e85e0052b013f37c4a035695cfb4"><code>1c5e671</code></a> update devDeps</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/6ba1c76b964da73c42795eac54ebcce585204e85"><code>6ba1c76</code></a> 11.0.29</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/7775ecd3df90146fc6b2d8663335c3e357c489ed"><code>7775ecd</code></a> fix: do not rule out a folder with partial and matchBase (<a href="https://redirect.github.com/isaacs/minimatch/issues/368">#368</a>)</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/750187f380ebb528e038ad65f421447faf9c42ac"><code>750187f</code></a> 11.0.28</li>
+<li><a href="https://github.com/isaacs/minimatch/commit/a1d644dbe55feee087623d9260feca13b15b0618"><code>a1d644d</code></a> ci: update actions in the release workflow to v7</li>
+<li>Additional commits viewable in <a href="https://github.com/isaacs/minimatch/compare/v11.0.13...v11.0.31">compare view</a></li>
+</ul>
+</details>
+<details>
+<summary>Install script changes</summary>
+<p>This version modifies <code>prepare</code> script that runs during installation. Review the package contents before updating.</p>
+</details>
+<br />
+
+
+[![Dependabot compatibility score](https://dependabot-badges.githubapp.com/badges/compatibility_score?dependency-name=minimatch&package-manager=npm_and_yarn&previous-version=11.0.13&new-version=11.0.31)](https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates#about-compatibility-scores)
+
+Dependabot will resolve any conflicts with this PR as long as you don't alter it yourself. You can also trigger a rebase manually by commenting `@dependabot rebase`.
+
+[//]: # (dependabot-automerge-start)
+[//]: # (dependabot-automerge-end)
+
+---
+
+<details>
+<summary>Dependabot commands and options</summary>
+<br />
+
+You can trigger Dependabot actions by commenting on this PR:
+- `@dependabot rebase` will rebase this PR
+- `@dependabot recreate` will recreate this PR, overwriting any edits that have been made to it
+- `@dependabot show <dependency name> ignore conditions` will show all of the ignore conditions of the specified dependency
+- `@dependabot ignore this major version` will close this PR and stop Dependabot creating any more for this major version (unless you reopen the PR or upgrade to it yourself)
+- `@dependabot ignore this minor version` will close this PR and stop Dependabot creating any more for this minor version (unless you reopen the PR or upgrade to it yourself)
+- `@dependabot ignore this dependency` will close this PR and stop Dependabot creating any more for this dependency (unless you reopen the PR or upgrade to it yourself)
+You can disable automated security fix PRs for this repo from the [Security Alerts page](https://github.com/stylusnexus/work-plan-toolkit/network/alerts).
+
+</details>
+
 ## 2026.12.30+f69362c — 2026-12-30 (#713)
 
 feat: filter pull requests and fix issue moves
