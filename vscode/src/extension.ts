@@ -3431,7 +3431,9 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     const label =
       target === "claudeCli" ? "Claude CLI" : target === "codexCli" ? "Codex CLI" : AGENTS[target].label;
     try {
-      const trackObj = await resolveTrack(node);
+      // The Command Palette passes no row, so take the highlighted one.
+      const selected = treeView.selection.find((n): n is TrackNode => n.kind === "track");
+      const trackObj = await resolveTrack(node ?? selected);
       if (!trackObj) return;
       const repoKey = repoKeyForTrack(trackObj);
       const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
