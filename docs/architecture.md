@@ -82,7 +82,7 @@ The budget is read with `gh api rate_limit`, a REST call that does not spend the
 
 ### Write path
 
-Track writes go to local markdown files. GitHub is written only by a few explicit commands: `suggest-priorities --apply` (priority labels), `plan-status --issues` (opens issues), `close-issue` (closes one issue) and `in-progress` (adds or clears the `work-plan:in-progress` label). Publishing the plan branch is a git push, covered below.
+Track writes go to local markdown files. GitHub is written only by a few explicit commands: `suggest-priorities --apply` (priority labels), `plan-status --issues` (opens issues), `close-issue` (closes one issue, after an optional `--verify` check) and `in-progress` (adds or clears the `work-plan:in-progress` label). Publishing the plan branch is a git push, covered below.
 
 ```
 command → frontmatter write → yq → track .md
@@ -186,6 +186,7 @@ Extension host (TypeScript, vscode/src)
   ├── prTree.ts + prModel.ts → Pull Requests tree (open PRs per repo, read-only)
   ├── plansTree.ts + planModel.ts → Plans tree (plan/spec verdicts)
   ├── planSync.ts → Sync Shared Plan, timed pull, command gate
+  ├── agentOpen.ts → Start in Agent: open Claude or Codex with a track summary, unsent
   ├── refreshGate.ts · singleFlight.ts · rateLimit.ts · authCache.ts → when to refresh, keep last-good data
   ├── cli.ts → spawn the work-plan CLI, parse JSON, check MIN_CLI_VERSION
   ├── write.ts → action→CLI arg mapping + confirm-token flow (modal)
@@ -212,6 +213,11 @@ The [viewer startup flow](architecture/data-flow.md#viewer-startup) shows where 
 
 The graph uses `dist/mermaid.min.js`, which `esbuild.js` builds from `node_modules`, so a dependency update reaches the copy of DOMPurify inside it.
 7. **Timed pull** (off by default): `plan-branch sync` per repo that has a local clone. See [data-flow.md](architecture/data-flow.md#viewer-pull-requests-and-the-timed-pull).
+8. **Start in Agent**: the viewer runs `where-was-i` for the track and hands the summary to Claude or Codex, unsent. See [data-flow.md](architecture/data-flow.md#viewer-start-in-agent).
+
+### Session-start resume note
+
+After `resume-hook enable`, Claude Code runs `work-plan where-was-i --resume --hook` when a session starts. See [data-flow.md](architecture/data-flow.md#session-start-resume-note).
 
 ### Read/write contract
 
