@@ -479,9 +479,25 @@
         "category": "Work Plan"
       },
       {
-        "command": "workPlan.startInClaude",
+        "command": "workPlan.startInClaudeCli",
+        "title": "Start in Claude CLI",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInClaudeDesktop",
         "title": "Start in Claude Code",
         "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInClaude",
+        "title": "Start in Claude Panel (VS Code)",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInAgent",
+        "title": "Start in Agent…",
+        "category": "Work Plan",
+        "icon": "$(play)"
       },
       {
         "command": "workPlan.startInCodex",
@@ -501,6 +517,7 @@
       }
     ],
     "submenus": [
+      { "id": "workPlan.startAgent", "label": "Start in Agent" },
       {
         "id": "workPlan.trackMore",
         "label": "More Actions"
@@ -643,22 +660,22 @@
         {
           "command": "workPlan.orient",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
-          "group": "1_workPlanSession@1"
-        },
-        {
-          "command": "workPlan.startInClaude",
-          "when": "view == workPlan.tree && viewItem == workPlanTrack",
-          "group": "1_workPlanSession@1"
-        },
-        {
-          "command": "workPlan.startInCodex",
-          "when": "view == workPlan.tree && viewItem == workPlanTrack",
           "group": "1_workPlanSession@2"
+        },
+        {
+          "submenu": "workPlan.startAgent",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "1_workPlanSession@1"
+        },
+        {
+          "command": "workPlan.startInAgent",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "inline@1"
         },
         {
           "command": "workPlan.handoff",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
-          "group": "1_workPlanSession@2"
+          "group": "1_workPlanSession@3"
         },
         {
           "command": "workPlan.setNext",
@@ -850,6 +867,12 @@
           "when": "view == workPlan.prs && viewItem == workPlanPr",
           "group": "1_open@2"
         }
+      ],
+      "workPlan.startAgent": [
+        { "command": "workPlan.startInClaudeCli", "group": "1_claude@1" },
+        { "command": "workPlan.startInClaudeDesktop", "group": "1_claude@2" },
+        { "command": "workPlan.startInClaude", "group": "1_claude@3" },
+        { "command": "workPlan.startInCodex", "group": "2_codex@1" }
       ],
       "workPlan.trackMore": [
         {

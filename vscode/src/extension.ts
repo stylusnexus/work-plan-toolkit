@@ -30,7 +30,7 @@ import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel
 import { readSuggestions } from "./suggestions.ts";
 import { openInClaude, startPrompt, type ClaudeOpenDeps } from "./claudeOpen.ts";
 import { execFile } from "child_process";
-import { openInCodex } from "./codexOpen";
+import { AGENTS, openInAgent, type Agent } from "./agentOpen";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
 import { pickText } from "./quickPickText.ts";
@@ -3411,79 +3411,83 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     }),
   );
 
-  context.subscriptions.push(
-    vscode.commands.registerCommand("workPlan.startInClaude", async (node?: TrackNode) => {
-      try {
-        const trackObj = await resolveTrack(node);
-        if (!trackObj) return;
-        const repoKey = repoKeyForTrack(trackObj);
-        const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
-        const result = await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: `Work Plan: preparing ${trackObj.name}…`,
-            cancellable: false,
-          },
-          () => runner(args),
-        );
-        if (result.code !== 0) {
-          throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
-        }
-        const opened = await openInClaude(startPrompt(trackObj.name, result.stdout), claudeDeps);
-        vscode.window.showInformationMessage(
-          opened === "claude"
-            ? "Work Plan: opened Claude Code. Review the text, then send it."
-            : "Work Plan: Claude Code did not open. The text is on your clipboard.",
-        );
-      } catch (err: unknown) {
-        vscode.window.showErrorMessage(
-          `Work Plan: start in Claude Code failed — ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }),
-  );
+  // Start in Agent: put a track's Where Was I summary in an agent's text box, unsent.
+  type StartTarget = Agent | "claudePanel";
 
-  // workPlan.startInCodex — the same summary, typed into a new Codex desktop chat.
-  context.subscriptions.push(
-    vscode.commands.registerCommand("workPlan.startInCodex", async (node?: TrackNode) => {
-      try {
-        const trackObj = await resolveTrack(node);
-        if (!trackObj) return;
-        const repoKey = repoKeyForTrack(trackObj);
-        const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
-        const result = await vscode.window.withProgress(
-          {
-            location: vscode.ProgressLocation.Notification,
-            title: `Work Plan: preparing ${trackObj.name}…`,
-            cancellable: false,
-          },
-          () => runner(args),
-        );
-        if (result.code !== 0) {
-          throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
-        }
+  const startInAgent = async (target: StartTarget, node?: TrackNode): Promise<void> => {
+    const label = target === "claudePanel" ? "the Claude panel" : AGENTS[target].label;
+    try {
+      const trackObj = await resolveTrack(node);
+      if (!trackObj) return;
+      const repoKey = repoKeyForTrack(trackObj);
+      const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
+      const result = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `Work Plan: preparing ${trackObj.name}…`,
+          cancellable: false,
+        },
+        () => runner(args),
+      );
+      if (result.code !== 0) {
+        throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
+      }
+      const prompt = startPrompt(trackObj.name, result.stdout);
+      let opened: boolean;
+      if (target === "claudePanel") {
+        opened = (await openInClaude(prompt, claudeDeps)) === "claude";
+      } else {
         const clone = provider.rawExport?.repos?.find(
           (r) => r.folder !== null && r.folder === trackObj.folder && r.has_local,
         )?.local;
-        const opened = await openInCodex(startPrompt(trackObj.name, result.stdout), clone ?? undefined, {
-          platform: process.platform,
-          remoteName: vscode.env.remoteName,
-          run: (command, commandArgs) =>
-            new Promise<void>((resolve, reject) => {
-              execFile(command, commandArgs, { timeout: 15000 }, (err) => (err ? reject(err) : resolve()));
-            }),
-          copy: (text) => vscode.env.clipboard.writeText(text),
-        });
-        vscode.window.showInformationMessage(
-          opened === "codex"
-            ? "Work Plan: opened Codex. Review the text, then send it."
-            : "Work Plan: Codex did not open. The text is on your clipboard.",
-        );
-      } catch (err: unknown) {
-        vscode.window.showErrorMessage(
-          `Work Plan: start in Codex failed — ${err instanceof Error ? err.message : String(err)}`,
-        );
+        opened =
+          (await openInAgent(target, prompt, clone ?? undefined, {
+            platform: process.platform,
+            remoteName: vscode.env.remoteName,
+            run: (command, commandArgs) =>
+              new Promise<void>((resolve, reject) => {
+                execFile(command, commandArgs, { timeout: 15000 }, (err) => (err ? reject(err) : resolve()));
+              }),
+            copy: (text) => vscode.env.clipboard.writeText(text),
+          })) === "opened";
       }
+      vscode.window.showInformationMessage(
+        opened
+          ? `Work Plan: opened ${label}. Review the text, then send it.`
+          : `Work Plan: ${label} did not open. The text is on your clipboard.`,
+      );
+    } catch (err: unknown) {
+      vscode.window.showErrorMessage(
+        `Work Plan: start in ${label} failed — ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
+
+  const startCommands: [string, StartTarget][] = [
+    ["workPlan.startInClaudeCli", "claudeCli"],
+    ["workPlan.startInClaudeDesktop", "claudeDesktop"],
+    ["workPlan.startInClaude", "claudePanel"],
+    ["workPlan.startInCodex", "codex"],
+  ];
+  for (const [command, target] of startCommands) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(command, (node?: TrackNode) => startInAgent(target, node)),
+    );
+  }
+
+  // The row's play icon: VS Code has no inline flyout, so ask with a list.
+  context.subscriptions.push(
+    vscode.commands.registerCommand("workPlan.startInAgent", async (node?: TrackNode) => {
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: "Claude CLI", description: "terminal", target: "claudeCli" as const },
+          { label: "Claude Code", description: "desktop app", target: "claudeDesktop" as const },
+          { label: "Claude Panel", description: "in VS Code", target: "claudePanel" as const },
+          { label: "Codex", description: "desktop app", target: "codex" as const },
+        ],
+        { placeHolder: "Start in which agent?" },
+      );
+      if (picked) await startInAgent(picked.target, node);
     }),
   );
 
