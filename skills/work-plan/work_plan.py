@@ -65,6 +65,7 @@ SUBCOMMANDS = {
     "export": "commands.export",
     "which-repo": "commands.which_repo",
     "doctor": "commands.doctor",
+    "resume-hook": "commands.resume_hook",
     "auth-status": "commands.auth_status",
     "list-open-issues": "commands.list_open_issues",
     "list-prs": "commands.list_prs",
@@ -93,8 +94,8 @@ DESCRIPTIONS = [
      "Wrap up a session: capture touched/next/blockers, update body status table. Use --set-next to set the next_up list explicitly — note this is a full handoff, so it also appends a session-log entry (use `set next_up=` for a field-only change with no log). Use --auto-next to suggest a priority-sorted list from open issues (interactive: apply / edit / skip).",
      "Ending a work block — before stepping away, going to bed, or switching tracks. Use --auto-next when you don't want to hand-pick issue numbers.",
      "/work-plan handoff tabletop --auto-next"),
-    ("where-was-i", "[track | track@repo] [--pick] [--repo=<key>]",
-     "Re-orient. With a track name: track paste-block. With no args: cwd snapshot (branch, recent commits, modified files). Add --pick to force the interactive track picker. Use --repo=<key> or track@repo to disambiguate when the same track slug exists in multiple repos.",
+    ("where-was-i", "[track | track@repo] [--pick] [--repo=<key>] | --resume",
+     "Re-orient. With a track name: track paste-block. With no args: cwd snapshot (branch, recent commits, modified files). Add --pick to force the interactive track picker. Use --repo=<key> or track@repo to disambiguate when the same track slug exists in multiple repos. --resume prints a short note (local files only) for the session-start hook.",
      "Switching to a fresh Claude Code session — either on a known track or in a directory that doesn't yet belong to one.",
      "/work-plan where-was-i ux-redesign  (or just `/work-plan orient` for cwd snapshot)"),
     ("slot", "<issue-num> [track | track@repo] [--repo=<key>]",
@@ -260,8 +261,8 @@ DESCRIPTIONS = [
      "Stamp the CURRENT computed verdict into ONE plan/spec doc's YAML **frontmatter only** as a drift baseline (`verdict_baseline`) (#286). Distinct from `plan-confirm` (a human pin) and the body banner. `plan-status` then flags **drift** when the live verdict diverges from the baseline — catching a once-shipped plan that silently regressed (its declared files were deleted/moved). The baseline value is computed authoritatively here. A plan that lists no files, or mostly files outside the repo, is refused: there is nothing to watch. So is a plan with a confirmed verdict, which silences drift. Public-repo gated; `--clear` removes it. `verdict_override`, if present, suppresses drift.",
      "When you want a tripwire on a plan you believe is done: stamp its baseline, and get alerted if it later regresses.",
      "/work-plan plan-baseline --repo=myproject -- docs/superpowers/plans/2026-03-16-project-summary-ui.md"),
-    ("close-issue", "--repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>",
-     "⚠️ A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub). PRs merged to `dev` don't auto-close issues (GitHub auto-closes only from the default branch), so done-but-OPEN issues pile up; this closes one. `--reason` maps to GitHub's completed/not-planned; `--comment` posts a closing note. `--repo` takes a config key or an org/repo slug. The VS Code viewer gates this behind a mandatory 'Close on GitHub?' modal on every close.",
+    ("close-issue", "--repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] [--verify \"<cmd>\"] [--confirm=<token>] -- <number>",
+     "⚠️ A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub). PRs merged to `dev` don't auto-close issues (GitHub auto-closes only from the default branch), so done-but-OPEN issues pile up; this closes one. `--reason` maps to GitHub's completed/not-planned; `--comment` posts a closing note. `--verify \"<cmd>\"` runs the command in the repo's local clone, without a shell and with a 5-minute limit, and closes only on exit 0. `--repo` takes a config key or an org/repo slug. The VS Code viewer gates this behind a mandatory 'Close on GitHub?' modal on every close.",
      "When an issue is actually done but stayed open because its PR merged to dev, not main — close it without leaving the editor.",
      "/work-plan close-issue --repo=stylusnexus/work-plan-toolkit --reason=completed --comment='Closed via dev merge' -- 287"),
     ("in-progress", "<n> [--clear] [--repo=<key|slug>] [--confirm=<token>]",
@@ -292,6 +293,10 @@ DESCRIPTIONS = [
      "Resolve the current directory to one configured repo — by local clone path first, then the git `origin` remote. Prints the matched config key + GitHub slug, or reports no match. Read-only. Underlies `brief` cwd auto-scope and the VS Code viewer's repo auto-focus.",
      "Rarely run by hand — it's the shared resolver the viewer and `brief` call. Useful to confirm which repo a checkout maps to.",
      "/work-plan which-repo --json"),
+    ("resume-hook", "<enable|disable|status>",
+     "Opt in to a Claude Code SessionStart hook that adds a short resume note for this folder's track after a new session, /clear or a compact. Off by default. enable shows the settings change and asks first.",
+     "You keep forgetting to run orient after a new session.",
+     "/work-plan resume-hook enable"),
     ("doctor", "[--json] [--fix]",
      "Detect drift between config.yml, local git clones, GitHub, and notes_root track "
      "frontmatter — a renamed local folder or GitHub repo that config.yml no longer "
@@ -383,13 +388,23 @@ def main(argv: list[str]) -> int:
     # the dirty .work-plan/ paths per worktree BEFORE the run, commit only the
     # delta AFTER — so an unrelated subcommand never sweeps in pre-existing edits.
     shared_pre = _shared_precommit_state(sub)
+    from lib import github_state
+    known = set(github_state._VIS_CACHE)
     rc = module.run(argv[2:])
+    _save_visibility(known)
     if rc == 0:
         if pre is not None:
             _commit_changed_notes(pre, argv[1:])
         if shared_pre:
             _commit_shared_writes(shared_pre, argv[1:])
     return rc
+
+
+def _save_visibility(already: set) -> None:
+    """Keep what this run learned about repo visibility for the resume note."""
+    from lib import github_state, visibility_cache
+    visibility_cache.remember({k: v for k, v in github_state._VIS_CACHE.items()
+                               if k not in already})
 
 
 # `--private` routes a NEW track to notes_root, so only the commands that create
@@ -422,6 +437,7 @@ _READONLY_SUBCOMMANDS = frozenset({
     # (see commands/doctor.py's dirty-file policy), same self-managed-commit
     # precedent as plan-branch.
     "doctor",
+    "resume-hook",
 })
 
 

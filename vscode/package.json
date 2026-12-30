@@ -2,7 +2,7 @@
   "name": "work-plan-viewer",
   "displayName": "Work Plan",
   "publisher": "stylusnexus",
-  "version": "0.29.0",
+  "version": "0.30.0",
   "description": "Browse and manage GitHub issues as tracks — dependency graph, per-track detail, and read/write (slot, move, reconcile, close) in the sidebar.",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -479,6 +479,32 @@
         "category": "Work Plan"
       },
       {
+        "command": "workPlan.startInClaudeCli",
+        "title": "Start in Claude CLI",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInClaudeDesktop",
+        "title": "Start in Claude Code App",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInAgent",
+        "title": "Start in Agent…",
+        "category": "Work Plan",
+        "icon": "$(play)"
+      },
+      {
+        "command": "workPlan.startInCodexCli",
+        "title": "Start in Codex CLI",
+        "category": "Work Plan"
+      },
+      {
+        "command": "workPlan.startInCodex",
+        "title": "Start in Codex App",
+        "category": "Work Plan"
+      },
+      {
         "command": "workPlan.handoff",
         "title": "Wrap Up Session — Log & Handoff",
         "category": "Work Plan"
@@ -491,6 +517,10 @@
       }
     ],
     "submenus": [
+      {
+        "id": "workPlan.startAgent",
+        "label": "Start in Agent"
+      },
       {
         "id": "workPlan.trackMore",
         "label": "More Actions"
@@ -633,12 +663,22 @@
         {
           "command": "workPlan.orient",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "1_workPlanSession@2"
+        },
+        {
+          "submenu": "workPlan.startAgent",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
           "group": "1_workPlanSession@1"
+        },
+        {
+          "command": "workPlan.startInAgent",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "inline@1"
         },
         {
           "command": "workPlan.handoff",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
-          "group": "1_workPlanSession@2"
+          "group": "1_workPlanSession@3"
         },
         {
           "command": "workPlan.setNext",
@@ -829,6 +869,24 @@
           "command": "workPlan.prs.copyLink",
           "when": "view == workPlan.prs && viewItem == workPlanPr",
           "group": "1_open@2"
+        }
+      ],
+      "workPlan.startAgent": [
+        {
+          "command": "workPlan.startInClaudeCli",
+          "group": "1_claude@1"
+        },
+        {
+          "command": "workPlan.startInClaudeDesktop",
+          "group": "1_claude@2"
+        },
+        {
+          "command": "workPlan.startInCodexCli",
+          "group": "2_codex@1"
+        },
+        {
+          "command": "workPlan.startInCodex",
+          "group": "2_codex@2"
         }
       ],
       "workPlan.trackMore": [

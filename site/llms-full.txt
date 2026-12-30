@@ -14,7 +14,7 @@ The work-plan toolkit is a daily work-planning system for developers who run par
 2. Track files: markdown files with YAML frontmatter that reference GitHub issue numbers for one workstream.
 3. A `SKILL.md` that tells Claude Code (or Codex) how to run the CLI and when to relay its output word for word.
 
-A companion VS Code extension, Work Plan Viewer (`stylusnexus.work-plan-viewer`, listed as "Work Plan"), shows the same tracks as a sidebar tree and a Mermaid dependency graph, including a critical-path view that orders open issues by steps from startable. You choose which issue states show (open only to start), sort and filter the issue table from its headings, and can lock the graph so it stays put. It runs the CLI for every read and write. Refresh Track requires a CLI dated 2026.10.20 or later, while blocking the known unsafe same-day build `2026.10.20+6477802` because it can overwrite issue titles in malformed tables.
+A companion VS Code extension, Work Plan Viewer (`stylusnexus.work-plan-viewer`, listed as "Work Plan"), shows the same tracks as a sidebar tree and a Mermaid dependency graph, including a critical-path view that orders open issues by steps from startable. Start in Agent on a track opens Claude CLI, Claude Code App, Codex CLI or Codex App with the track's summary ready and not sent; Codex CLI cannot be pre-filled, so the user pastes it. You choose which issue states show (open only to start), sort and filter the issue table from its headings, and can lock the graph so it stays put. It runs the CLI for every read and write. Refresh Track requires a CLI dated 2026.10.20 or later, while blocking the known unsafe same-day build `2026.10.20+6477802` because it can overwrite issue titles in malformed tables.
 
 ## What it is not
 
@@ -90,6 +90,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 - `brief [--repo=<key>]`: Multi-track snapshot with time-aware framing.
 - `where-was-i (alias: orient) [track | track@repo] [--pick] [--repo=<key>]`: Re-orient.
+- `resume-hook <enable|disable|status>`: Opt in to a Claude Code session-start hook that adds a short resume note for the folder's track. Off by default.
 - `handoff [track] [--set-next 1,2,3 | --auto-next] [--interactive]`: Wrap up a session: capture touched/next/blockers, update body status table.
 - `hygiene [--yes] [--no-duplicates] [--repo=<key>] [--timeout=N]`: Weekly cleanup wrapper: refresh-md + reconcile + dedupe-tiers (report-only) + milestone-drift (report-only) + duplicates.
 
@@ -157,7 +158,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 ### Commands that write to GitHub
 
-- `close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>`: A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub).
+- `close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>`: A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub). `--verify "<cmd>"` closes only when the command exits 0.
 - `in-progress <n> [--clear] [--repo=<key|slug>] [--confirm=<token>]`: Mark a tracked GitHub issue as in-progress by adding the `work-plan:in-progress` label (or remove it with --clear).
 
 ### Read surfaces for the VS Code extension

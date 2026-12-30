@@ -58,7 +58,7 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 |---|---|
 | `brief.py` | Multi-track snapshot. Reads GitHub **once per repo** (not once per track) and git once per distinct repo/branch (`lib/git_snapshot.py`), then partitions the data back into tracks. Auto-scopes to the repo of the current directory (`lib/cwd_repo.py`) unless `--repo=all`. Time-aware framing from `lib/render.py`. Verbatim relay. |
 | `handoff.py` | The most complex command. Derives recent commits attributable to a track (explicit branches, or scan-and-filter by `#NNNN` mentions), uncommitted files (only if the current branch belongs to this track), GitHub-closed-since-last-handoff, and a "fresh-session prompt" copy block. Appends the session log, updates the body table, and supports `--set-next` / `--auto-next` for `next_up`. |
-| `where_was_i.py` (`orient`) | Track mode: ~15-line paste block. No-arg mode: branch + recent commits + modified files for the current directory. `--pick` forces the picker. |
+| `where_was_i.py` (`orient`) | Track mode: ~15-line paste block. No-arg mode: branch + recent commits + modified files for the current directory. `--pick` forces the picker. `--resume` prints the short session-start note (`lib/resume_note.py`). |
 | `hygiene.py` | Weekly wrapper: `refresh-md`, `reconcile`, `dedupe-tiers` (report-only), `milestone-drift` (report-only) and `duplicates`. |
 | `export.py` | `export --json`: the viewer's read surface (schema 1). Fetches issues with the budget protections described in [data-flow.md](data-flow.md), and adds plan badges, hot-branch data, tier duplicates, `github_fetch_errors` and `github_rate_limit`. Read-only. |
 | `list_prs.py` | `list-prs --repo=<key>`: a configured repo's open pull requests as JSON (the 50 most recently updated, one GraphQL query). A failed fetch exits non-zero with `error_kind`, never an empty list. Read-only. |
@@ -76,7 +76,8 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 | `refresh_md.py`, `reconcile.py`, `canonicalize.py`, `lift_rationale.py`, `dedupe_tiers.py` | Keep the body table, issue membership and tiers in step with GitHub and each other. |
 | `push_track.py`, `unshare_track.py`, `plan_branch.py` | Move tracks between tiers and publish the plan branch, behind the push approval gates. |
 | `notes_vcs.py` | Opt-in local history and undo for the private tier (`init`, `enable`, `disable`, `status`, `undo`). |
-| `close_issue.py`, `in_progress.py` | The two commands that change GitHub issues directly (close an issue; add or clear the `work-plan:in-progress` label). Also `suggest-priorities --apply` writes priority labels. |
+| `resume_hook.py` | `resume-hook enable\|disable\|status`: add or remove one SessionStart hook in Claude Code's settings. Off until enabled. |
+| `close_issue.py`, `in_progress.py` | The two commands that change GitHub issues directly (close an issue; add or clear the `work-plan:in-progress` label). `close-issue --verify` runs a command first and closes only if it exits 0. Also `suggest-priorities --apply` writes priority labels. |
 
 ### Plans and AI two-step
 
@@ -92,11 +93,12 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 | Group | Modules | Purpose |
 |---|---|---|
 | Config and tracks | `config.py`, `tracks.py`, `frontmatter.py`, `track_labels.py`, `cwd_repo.py` | Load config (via `yq`); discover tracks across both tiers and resolve one by name (`find_track_by_name`, with `track@repo` for clashes); read and write frontmatter, preserving the body; map the current directory to a repo. `tracks.is_contained_track_file` rejects symlinked files and symlinked folders. |
+| Session-start note | `resume_note.py`, `resume_hook.py`, `visibility_cache.py` | Build the note from local files and git (no network); edit the one hook entry; remember which repos are private. |
 | GitHub reads | `github_state.py`, `rate_limit.py`, `new_issues.py` | `gh` wrappers. `fetch_repo_issues_graphql` (100 per query), `fetch_export_issues` (capped fallback, `unavailable_repos`), a shared 4-slot semaphore and 30 s timeout, rate-limit detection, repo visibility, `fetch_open_prs`. `rate_limit.read_graphql_budget` reads the free REST budget; `LOW_BUDGET_THRESHOLD = 250`. |
 | Git reads | `git_state.py`, `git_snapshot.py` | Branch, commits-ahead, uncommitted files, hot-branch issue numbers. Always `git -C <path>`, list-form argv. `GitSnapshots` remembers each answer for one command run. |
 | Body and tables | `status_table.py`, `session_log.py`, `drift.py`, `closure.py`, `render.py`, `prompts.py` | Find and edit the canonical issue table (`<!-- canonical-issue-table -->`), append session logs, detect drift between body icons and GitHub, gate closing, compose output, shared flag parsing (`parse_flags`). |
 | Next-up and triage | `next_up.py`, `blockers.py`, `heuristic_triage.py`, `membership_guard.py`, `in_progress.py` | Ranking presets (`flow`, `priority-driven`, `backlog`, or a custom criterion list), blocker normalization, offline suggestions for untracked issues, the compare-and-swap guard for membership edits, the in-progress signal. |
-| Write safety and storage | `write_guard.py`, `archive.py`, `plan_worktree.py`, `notes_vcs.py`, `notes_readme.py` | Confirm tokens and the push approval gate; the collision- and symlink-checked archive move; plan-branch worktree, destination resolution and outgoing-commit listing; opt-in local history for the private tier. |
+| Write safety and storage | `write_guard.py`, `archive.py`, `plan_worktree.py`, `notes_vcs.py`, `notes_readme.py`, `verify_command.py` | Confirm tokens and the push approval gate; the collision- and symlink-checked archive move; plan-branch worktree, destination resolution and outgoing-commit listing; opt-in local history for the private tier. |
 | Plan liveness | `manifest.py`, `verdict.py`, `doc_discovery.py`, `status_header.py`, `llm_evidence.py`, `reconcile_actions.py`, `plan_fm.py` | The mechanical spine of `plan-status`; `plan_fm.py` is the single frontmatter-only write path for plan docs. |
 | Export and diagnostics | `export_model.py`, `preflight.py`, `scratch.py` | Build the schema-1 export (`github_fetch_errors`, `github_rate_limit`); preflight checks behind `doctor`; the per-user `0700` cache dir (`~/.claude/work-plan/cache/`) for the two-step AI files. |
 
@@ -117,11 +119,12 @@ Each module is thin orchestration over `lib/`. Grouped by job:
 
 *The Pull Requests view and the timed pull have their own diagram in [data-flow.md](data-flow.md#viewer-pull-requests-and-the-timed-pull).*
 
-*Text version:* `extension.ts` shows an open-folder prompt in an empty window and initializes the project views when a folder is open. See the [viewer startup flow](data-flow.md#viewer-startup). The tracks tree, Pull Requests tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI.
+*Text version:* `extension.ts` shows an open-folder prompt in an empty window and initializes the project views when a folder is open. See the [viewer startup flow](data-flow.md#viewer-startup). The tracks tree, Pull Requests tree, plans tree and detail panel (a webview) show data. Refresh guards decide when an export may run; the write path handles confirm dialogs; a message guard filters what the webview may send. `cli.ts` is the only door to the CLI. `agentOpen.ts` is the way out to Claude and Codex.
 
 | Area | Files | What they do |
 |---|---|---|
 | Wiring | `extension.ts` | Activation, commands, the auto-refresh timer, the track-folder watcher, window-focus catch-up. |
+| Start in Agent | `agentOpen.ts` | Open Claude CLI, Claude Code App, Codex CLI or Codex App with a track's summary ready and not sent. See [data-flow.md](data-flow.md#viewer-start-in-agent). |
 | CLI bridge | `cli.ts`, `doctor.ts`, `autofocus.ts` | Spawn the CLI and parse JSON; check `MIN_CLI_VERSION`; show config-drift status and the Run Diagnostics report; auto-focus the repo that matches the workspace folder (`which-repo`). |
 | Tracks tree | `tree.ts`, `treeModel.ts`, `scopedExport.ts`, `recency.ts`, `model.ts` | The tree provider and its pure model (repos → tracks → issues, lenses, sort, state filter); stale-track flag (default 14 days, `workPlan.trackStaleDays`); typed export model. `tree.ts` also holds the last good export. Under repo focus, `scopedExport.ts` merges a one-repo export into it. |
 | Refresh control | `refreshGate.ts`, `singleFlight.ts`, `rateLimit.ts`, `authCache.ts` | See below. `authCache.ts` persists the last good tree (at most once a minute, dropped after 7 days) so a reload during a network blip does not show a false sign-in banner. |
