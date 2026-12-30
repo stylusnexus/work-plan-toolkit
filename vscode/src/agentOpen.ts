@@ -1,6 +1,6 @@
-/** Opens an agent app with text in its box, unsent; else copies the text. */
+/** Starts an agent with text in its box, unsent. */
 
-export type Agent = "claudeCli" | "claudeDesktop" | "codex";
+export type Agent = "claudeDesktop" | "codex";
 
 export interface AgentOpenDeps {
   platform: string;
@@ -24,13 +24,6 @@ const query = (name: string, value: string | undefined): string =>
 
 // None of these links sends the text. The user presses Enter.
 export const AGENTS: Record<Agent, LinkKind> = {
-  // https://code.claude.com/docs/en/deep-links
-  claudeCli: {
-    label: "Claude CLI",
-    platforms: ["darwin", "win32", "linux"],
-    max: 5000,
-    url: (text, path) => `claude-cli://open?q=${encodeURIComponent(text)}${query("cwd", path)}`,
-  },
   // https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link
   claudeDesktop: {
     label: "Claude Code",
@@ -40,7 +33,7 @@ export const AGENTS: Record<Agent, LinkKind> = {
   },
   // https://learn.chatgpt.com/docs/reference/commands
   codex: {
-    label: "Codex",
+    label: "Codex App",
     platforms: ["darwin", "win32"],
     max: 14000,
     url: (text, path) => `codex://new?prompt=${encodeURIComponent(text)}${query("path", path)}`,
@@ -76,3 +69,37 @@ export async function openInAgent(
   await deps.copy(prompt);
   return "clipboard";
 }
+
+/**
+ * The Claude CLI runs in a VS Code terminal, not through its claude-cli:// link:
+ * that link types a command into Terminal.app, which cuts it at 1,024 bytes.
+ * `--prefill` is not a documented option, so an update could remove it.
+ */
+export function claudeCliArgs(prompt: string): string[] {
+  return ["--prefill", prompt.slice(0, 14000).replace(/[\uD800-\uDBFF]$/, "")];
+}
+
+/**
+ * A CLI's program file, or undefined. Pass the Windows names that are safe to
+ * start: a .cmd shim re-reads its arguments as commands.
+ */
+export function findProgram(
+  names: { posix: string; win: string[] },
+  platform: string,
+  pathVar: string,
+  home: string,
+  exists: (file: string) => boolean,
+): string | undefined {
+  const win = platform === "win32";
+  const slash = win ? "\\" : "/";
+  const dirs = [...pathVar.split(win ? ";" : ":"), `${home}${slash}.local${slash}bin`].filter((dir) => dir !== "");
+  for (const dir of dirs) {
+    const found = (win ? names.win : [names.posix]).map((name) => `${dir}${slash}${name}`).find(exists);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+// claude gets the text as an argument, so no .cmd shim. codex gets no argument.
+export const CLAUDE_PROGRAM = { posix: "claude", win: ["claude.exe"] };
+export const CODEX_PROGRAM = { posix: "codex", win: ["codex.exe", "codex.cmd"] };

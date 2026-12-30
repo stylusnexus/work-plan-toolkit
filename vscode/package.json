@@ -500,8 +500,13 @@
         "icon": "$(play)"
       },
       {
+        "command": "workPlan.startInCodexCli",
+        "title": "Start in Codex CLI",
+        "category": "Work Plan"
+      },
+      {
         "command": "workPlan.startInCodex",
-        "title": "Start in Codex",
+        "title": "Start in Codex App",
         "category": "Work Plan"
       },
       {
@@ -872,7 +877,8 @@
         { "command": "workPlan.startInClaudeCli", "group": "1_claude@1" },
         { "command": "workPlan.startInClaudeDesktop", "group": "1_claude@2" },
         { "command": "workPlan.startInClaude", "group": "1_claude@3" },
-        { "command": "workPlan.startInCodex", "group": "2_codex@1" }
+        { "command": "workPlan.startInCodexCli", "group": "2_codex@1" },
+        { "command": "workPlan.startInCodex", "group": "2_codex@2" }
       ],
       "workPlan.trackMore": [
         {

@@ -1,6 +1,15 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { AGENTS, openInAgent, type Agent, type AgentOpenDeps } from "./agentOpen.ts";
+import {
+  AGENTS,
+  claudeCliArgs,
+  CLAUDE_PROGRAM,
+  CODEX_PROGRAM,
+  findProgram,
+  openInAgent,
+  type Agent,
+  type AgentOpenDeps,
+} from "./agentOpen.ts";
 
 const PROMPT = 'a & b # c % d "e"\nf?g=h+i';
 
@@ -23,7 +32,6 @@ const deps = (over: Partial<AgentOpenDeps> = {}) => {
 
 describe("agent links", () => {
   for (const [agent, textKey, pathKey] of [
-    ["claudeCli", "q", "cwd"],
     ["claudeDesktop", "q", "folder"],
     ["codex", "prompt", "path"],
   ] as const) {
@@ -52,9 +60,9 @@ describe("openInAgent", () => {
 
   test("cuts long text to the app's limit without splitting an emoji", async () => {
     const d = deps();
-    await openInAgent("claudeCli", "a".repeat(4999) + "😀tail", undefined, d.value);
-    const sent = new URL(d.ran[0][1][0]).searchParams.get("q");
-    assert.equal(sent, "a".repeat(4999));
+    await openInAgent("codex", "a".repeat(13999) + "😀tail", undefined, d.value);
+    const sent = new URL(d.ran[0][1][0]).searchParams.get("prompt");
+    assert.equal(sent, "a".repeat(13999));
   });
 
   const noApp = async () => {
@@ -62,7 +70,7 @@ describe("openInAgent", () => {
   };
   for (const [name, agent, over] of [
     ["Codex on Linux", "codex", { platform: "linux" }],
-    ["a remote window", "claudeCli", { remoteName: "ssh-remote" }],
+    ["a remote window", "claudeDesktop", { remoteName: "ssh-remote" }],
     ["no app", "claudeDesktop", { run: noApp }],
   ] as [string, Agent, Partial<AgentOpenDeps>][]) {
     test(`copies the text for ${name}`, async () => {
@@ -71,4 +79,21 @@ describe("openInAgent", () => {
       assert.deepEqual(d.copied, ["x"]);
     });
   }
+});
+
+describe("claude CLI", () => {
+  test("passes the whole text as one argument, past the terminal's 1,024 bytes", () => {
+    const long = "─".repeat(2000);
+    assert.deepEqual(claudeCliArgs(long), ["--prefill", long]);
+  });
+
+  test("looks on PATH, then in ~/.local/bin", () => {
+    const find = (platform: string, path: string, home: string, file: string, names = CLAUDE_PROGRAM) =>
+      findProgram(names, platform, path, home, (f) => f === file);
+    assert.equal(find("darwin", "/a:/b", "/home/u", "/b/claude"), "/b/claude");
+    assert.equal(find("darwin", "/a", "/home/u", "/home/u/.local/bin/claude"), "/home/u/.local/bin/claude");
+    assert.equal(find("win32", "C:\\a", "C:\\u", "C:\\a\\claude.cmd"), undefined);
+    assert.equal(find("win32", "C:\\a", "C:\\u", "C:\\a\\claude.exe"), "C:\\a\\claude.exe");
+    assert.equal(find("win32", "C:\\a", "C:\\u", "C:\\a\\codex.cmd", CODEX_PROGRAM), "C:\\a\\codex.cmd");
+  });
 });

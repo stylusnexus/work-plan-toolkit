@@ -30,7 +30,16 @@ import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel
 import { readSuggestions } from "./suggestions.ts";
 import { openInClaude, startPrompt, type ClaudeOpenDeps } from "./claudeOpen.ts";
 import { execFile } from "child_process";
-import { AGENTS, openInAgent, type Agent } from "./agentOpen";
+import * as os from "os";
+import {
+  AGENTS,
+  claudeCliArgs,
+  CLAUDE_PROGRAM,
+  CODEX_PROGRAM,
+  findProgram,
+  openInAgent,
+  type Agent,
+} from "./agentOpen";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
 import { pickText } from "./quickPickText.ts";
@@ -3412,10 +3421,21 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
   );
 
   // Start in Agent: put a track's Where Was I summary in an agent's text box, unsent.
-  type StartTarget = Agent | "claudePanel";
+  type StartTarget = Agent | "claudeCli" | "codexCli" | "claudePanel";
+
+  const cloneFor = (trackObj: Track): string | undefined =>
+    provider.rawExport?.repos?.find((r) => r.folder !== null && r.folder === trackObj.folder && r.has_local)?.local ??
+    undefined;
 
   const startInAgent = async (target: StartTarget, node?: TrackNode): Promise<void> => {
-    const label = target === "claudePanel" ? "the Claude panel" : AGENTS[target].label;
+    const label =
+      target === "claudePanel"
+        ? "the Claude panel"
+        : target === "claudeCli"
+          ? "Claude CLI"
+          : target === "codexCli"
+            ? "Codex CLI"
+            : AGENTS[target].label;
     try {
       const trackObj = await resolveTrack(node);
       if (!trackObj) return;
@@ -3433,15 +3453,36 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
         throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
       }
       const prompt = startPrompt(trackObj.name, result.stdout);
+      const clone = cloneFor(trackObj);
+      // Without a clone the agent picks a folder itself, maybe another project.
+      const folderNote = clone ? "" : " No local folder is configured for this repo, so check the folder.";
       let opened: boolean;
       if (target === "claudePanel") {
         opened = (await openInClaude(prompt, claudeDeps)) === "claude";
+      } else if (target === "claudeCli" || target === "codexCli") {
+        const program = findProgram(
+          target === "claudeCli" ? CLAUDE_PROGRAM : CODEX_PROGRAM,
+          process.platform,
+          process.env.PATH ?? "",
+          os.homedir(),
+          fs.existsSync,
+        );
+        // Codex CLI has no way to fill its box, so the user pastes.
+        if (!program || target === "codexCli") await vscode.env.clipboard.writeText(prompt);
+        if (program) {
+          vscode.window
+            .createTerminal({
+              name: `${label}: ${trackObj.name}`,
+              cwd: clone,
+              shellPath: program,
+              shellArgs: target === "claudeCli" ? claudeCliArgs(prompt) : [],
+            })
+            .show();
+        }
+        opened = program !== undefined;
       } else {
-        const clone = provider.rawExport?.repos?.find(
-          (r) => r.folder !== null && r.folder === trackObj.folder && r.has_local,
-        )?.local;
         opened =
-          (await openInAgent(target, prompt, clone ?? undefined, {
+          (await openInAgent(target, prompt, clone, {
             platform: process.platform,
             remoteName: vscode.env.remoteName,
             run: (command, commandArgs) =>
@@ -3451,9 +3492,13 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
             copy: (text) => vscode.env.clipboard.writeText(text),
           })) === "opened";
       }
+      const next =
+        target === "codexCli"
+          ? `Paste the text (${process.platform === "darwin" ? "Cmd+V" : "Ctrl+V"}), then send it.`
+          : "Review the text, then send it.";
       vscode.window.showInformationMessage(
         opened
-          ? `Work Plan: opened ${label}. Review the text, then send it.`
+          ? `Work Plan: opened ${label}. ${next}${folderNote}`
           : `Work Plan: ${label} did not open. The text is on your clipboard.`,
       );
     } catch (err: unknown) {
@@ -3467,6 +3512,7 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     ["workPlan.startInClaudeCli", "claudeCli"],
     ["workPlan.startInClaudeDesktop", "claudeDesktop"],
     ["workPlan.startInClaude", "claudePanel"],
+    ["workPlan.startInCodexCli", "codexCli"],
     ["workPlan.startInCodex", "codex"],
   ];
   for (const [command, target] of startCommands) {
@@ -3480,10 +3526,11 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("workPlan.startInAgent", async (node?: TrackNode) => {
       const picked = await vscode.window.showQuickPick(
         [
-          { label: "Claude CLI", description: "terminal", target: "claudeCli" as const },
+          { label: "Claude CLI", description: "VS Code terminal", target: "claudeCli" as const },
           { label: "Claude Code", description: "desktop app", target: "claudeDesktop" as const },
           { label: "Claude Panel", description: "in VS Code", target: "claudePanel" as const },
-          { label: "Codex", description: "desktop app", target: "codex" as const },
+          { label: "Codex CLI", description: "VS Code terminal, you paste", target: "codexCli" as const },
+          { label: "Codex App", description: "desktop app", target: "codex" as const },
         ],
         { placeHolder: "Start in which agent?" },
       );
