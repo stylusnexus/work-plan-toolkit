@@ -28,6 +28,18 @@ import type { Track, Issue, PlanDoc } from "./model.ts";
 import { trackedIssueNumbers, collectMilestones, trackKey, trackRepoQualifier } from "./model.ts";
 import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel.ts";
 import { readSuggestions } from "./suggestions.ts";
+import { openInClaude, startPrompt, type ClaudeOpenDeps } from "./claudeOpen.ts";
+import { execFile } from "child_process";
+import * as os from "os";
+import {
+  AGENTS,
+  claudeCliArgs,
+  CLAUDE_PROGRAM,
+  CODEX_PROGRAM,
+  findProgram,
+  openInAgent,
+  type Agent,
+} from "./agentOpen";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
 import { pickText } from "./quickPickText.ts";
@@ -1045,6 +1057,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
 
   // Output channel for reconcile draft output (created once; disposed via subscriptions).
   const outputChannel = vscode.window.createOutputChannel("Work Plan");
+  const claudeDeps: ClaudeOpenDeps = {
+    extensionInstalled: () => !!vscode.extensions.getExtension("anthropic.claude-code"),
+    commands: () => vscode.commands.getCommands(true),
+    execute: (command, ...args) => vscode.commands.executeCommand(command, ...args),
+    copy: (text) => vscode.env.clipboard.writeText(text),
+  };
   context.subscriptions.push(outputChannel);
 
   // -------------------------------------------------------------------------
@@ -2201,24 +2219,12 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       outputChannel.append(scan.prompt);
 
       const done = `${scan.untracked.length} untracked issue(s) in ${repo}; suggestions appear under Untracked once the agent saves its answers.`;
-      // The command is internal to that extension, so a rename or a failed call
-      // falls through to the clipboard instead of leaving the user with nothing.
-      const claudeCmd = "claude-vscode.primaryEditor.open";
-      if (
-        vscode.extensions.getExtension("anthropic.claude-code") &&
-        (await vscode.commands.getCommands(true)).includes(claudeCmd)
-      ) {
-        try {
-          await vscode.commands.executeCommand(claudeCmd, undefined, scan.prompt);
-          vscode.window.showInformationMessage(
-            `Work Plan: opened Claude Code with the prompt. Review and send it — ${done}`,
-          );
-          return;
-        } catch {
-          // fall through to the clipboard path
-        }
+      if ((await openInClaude(scan.prompt, claudeDeps)) === "claude") {
+        vscode.window.showInformationMessage(
+          `Work Plan: opened Claude Code with the prompt. Review and send it — ${done}`,
+        );
+        return;
       }
-      await vscode.env.clipboard.writeText(scan.prompt);
       const choice = await vscode.window.showInformationMessage(
         `Work Plan: prompt copied to the clipboard. Paste it into your agent — ${done}`,
         "Show Prompt",
@@ -3411,6 +3417,116 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
           : `Work Plan: where-was-i failed — ${String(err)}`;
         vscode.window.showErrorMessage(msg);
       }
+    }),
+  );
+
+  // Start in Agent: put a track's Where Was I summary in an agent's text box, unsent.
+  type StartTarget = Agent | "claudeCli" | "codexCli";
+
+  const cloneFor = (trackObj: Track): string | undefined =>
+    provider.rawExport?.repos?.find((r) => r.folder !== null && r.folder === trackObj.folder && r.has_local)?.local ??
+    undefined;
+
+  const startInAgent = async (target: StartTarget, node?: TrackNode): Promise<void> => {
+    const label =
+      target === "claudeCli" ? "Claude CLI" : target === "codexCli" ? "Codex CLI" : AGENTS[target].label;
+    try {
+      // The Command Palette passes no row, so take the highlighted one.
+      const selected = treeView.selection.find((n): n is TrackNode => n.kind === "track");
+      const trackObj = await resolveTrack(node ?? selected);
+      if (!trackObj) return;
+      const repoKey = repoKeyForTrack(trackObj);
+      const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
+      const result = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: `Work Plan: preparing ${trackObj.name}…`,
+          cancellable: false,
+        },
+        () => runner(args),
+      );
+      if (result.code !== 0) {
+        throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
+      }
+      const prompt = startPrompt(trackObj.name, result.stdout);
+      const clone = cloneFor(trackObj);
+      // Without a clone the agent picks a folder itself, maybe another project.
+      const folderNote = clone ? "" : " No local folder is configured for this repo, so check the folder.";
+      let opened: boolean;
+      if (target === "claudeCli" || target === "codexCli") {
+        const program = findProgram(
+          target === "claudeCli" ? CLAUDE_PROGRAM : CODEX_PROGRAM,
+          process.platform,
+          process.env.PATH ?? "",
+          os.homedir(),
+          fs.existsSync,
+        );
+        // Codex CLI has no way to fill its box, so the user pastes.
+        if (!program || target === "codexCli") await vscode.env.clipboard.writeText(prompt);
+        if (program) {
+          vscode.window
+            .createTerminal({
+              name: `${label}: ${trackObj.name}`,
+              cwd: clone,
+              shellPath: program,
+              shellArgs: target === "claudeCli" ? claudeCliArgs(prompt) : [],
+            })
+            .show();
+        }
+        opened = program !== undefined;
+      } else {
+        opened =
+          (await openInAgent(target, prompt, clone, {
+            platform: process.platform,
+            remoteName: vscode.env.remoteName,
+            run: (command, commandArgs) =>
+              new Promise<void>((resolve, reject) => {
+                execFile(command, commandArgs, { timeout: 15000 }, (err) => (err ? reject(err) : resolve()));
+              }),
+            copy: (text) => vscode.env.clipboard.writeText(text),
+          })) === "opened";
+      }
+      const next =
+        target === "codexCli"
+          ? `Paste the text (${process.platform === "darwin" ? "Cmd+V" : "Ctrl+V"}), then send it.`
+          : "Review the text, then send it.";
+      vscode.window.showInformationMessage(
+        opened
+          ? `Work Plan: opened ${label}. ${next}${folderNote}`
+          : `Work Plan: ${label} did not open. The text is on your clipboard.`,
+      );
+    } catch (err: unknown) {
+      vscode.window.showErrorMessage(
+        `Work Plan: start in ${label} failed — ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
+
+  const startCommands: [string, StartTarget][] = [
+    ["workPlan.startInClaudeCli", "claudeCli"],
+    ["workPlan.startInClaudeDesktop", "claudeDesktop"],
+    ["workPlan.startInCodexCli", "codexCli"],
+    ["workPlan.startInCodex", "codex"],
+  ];
+  for (const [command, target] of startCommands) {
+    context.subscriptions.push(
+      vscode.commands.registerCommand(command, (node?: TrackNode) => startInAgent(target, node)),
+    );
+  }
+
+  // The row's play icon: VS Code has no inline flyout, so ask with a list.
+  context.subscriptions.push(
+    vscode.commands.registerCommand("workPlan.startInAgent", async (node?: TrackNode) => {
+      const picked = await vscode.window.showQuickPick(
+        [
+          { label: "Claude CLI", description: "VS Code terminal", target: "claudeCli" as const },
+          { label: "Claude Code App", description: "desktop app", target: "claudeDesktop" as const },
+          { label: "Codex CLI", description: "VS Code terminal, you paste", target: "codexCli" as const },
+          { label: "Codex App", description: "desktop app", target: "codex" as const },
+        ],
+        { placeHolder: "Start in which agent?" },
+      );
+      if (picked) await startInAgent(picked.target, node);
     }),
   );
 
