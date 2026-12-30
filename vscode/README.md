@@ -148,6 +148,8 @@ When a lens or non-default sort is active, it's shown inline next to the **Track
 ### Track actions (right-click a track)
 
 ![The right-click menu of a track, with More Actions open to show Publish to Team](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/track-menu.png)
+
+![The right-click menu of a track, with Start in Agent open to show the four agents](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/start-agent.png)
 *Right-click a track for its actions. Publish to Team is under More Actions.*
 
 ![The right-click menu of a repository, listing New Track, Fetch Open Issues, two Suggest Tracks choices, Sync Shared Plan, Take Tracks Local-Only, Clear Local Path and Remove Repo](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/repo-menu.png)
@@ -319,8 +321,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.29.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.30.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.30.0** — **Start an agent on a track.** Open Claude CLI, Claude Code App, Codex CLI or Codex App with the track's summary ready and not sent. The CLI adds an opt-in resume note and `close-issue --verify`. Update the CLI to get those two.
 - **v0.29.0** — **Filter pull requests, and move issues reliably.** The Pull Requests view can hide bots and drafts, show only yours, or include those closed in the last 14 days. Moving an issue now removes it from its old track, and agents slot many issues in one command. Update the CLI to get these changes.
 - **v0.28.1** — **Shared-plan actions match how the repo is set up.** On a repo that keeps its shared plan in the normal checkout, **Sync Shared Plan** and **Take Tracks Local-Only** no longer appear, and **Publish to Team** says how to share the track by hand. Messages there no longer suggest `plan-branch init`. Update the CLI to get these changes.
 - **v0.28.0** — **Act on several plans at once.** Select plans and confirm one verdict for all of them, or undo confirmations, baselines, acknowledgments and archiving together. Right-click a repo in Plans and choose **Refresh Plans** to rescan that repo. Stamp Baseline skips plans it cannot watch. Update the CLI so `plan-baseline` refuses them too.

@@ -6,6 +6,23 @@ for the fuller narrative (including releases before this file started); new
 entries land here going forward on every publish, alongside the `## Status`
 line in `README.md`.
 
+## [0.30.0] - 2026-12-30
+
+Update the CLI to get the changes to `/work-plan` itself.
+
+### Added
+
+- **Start in Agent.** Right-click a track, or use the ▷ icon on its row, to
+  open Claude CLI, Claude Code App, Codex CLI or Codex App with the track's
+  summary ready and not sent. Codex CLI cannot be pre-filled: paste the summary.
+
+### In the CLI
+
+- `resume-hook enable` adds a short note about where you left off when a Claude
+  Code session starts. It is off until you turn it on.
+- `close-issue --verify` runs a check you give, and closes the issue only if it
+  passes.
+
 ## [0.29.0] - 2026-12-29
 
 These changes need an updated CLI.
