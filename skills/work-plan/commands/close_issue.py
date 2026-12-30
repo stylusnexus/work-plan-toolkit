@@ -11,18 +11,26 @@ frontmatter writers, closing doesn't leak private content to a public repo (the
 issue already lives there), so the unconditional UI modal is the right guard
 rather than the public-only token dance.
 
+`--verify "<cmd>"` closes only when the command exits 0, run from the repo's
+local clone. Because it runs a command and posts it in a comment, a public or
+unknown repo needs a confirm token first.
+
 Usage:
-    work_plan.py close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>
+    work_plan.py close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>]
+                             [--verify "<cmd>"] [--confirm=<token>] -- <number>
 """
 import json
 import sys
+from pathlib import Path
 
 from lib import config as config_mod
 from lib import github_state
 from lib.prompts import parse_flags
+from lib.verify_command import run_check, VerifyError, TIMEOUT_SECONDS
+from lib.write_guard import needs_confirm, make_token, valid_token
 
 VALID_REASONS = {"completed", "not_planned"}
-KNOWN = {"--repo", "--reason", "--comment", "--json"}
+KNOWN = {"--repo", "--reason", "--comment", "--json", "--verify", "--confirm"}
 
 
 def _resolve_slug(repo: str, cfg: dict):
@@ -33,8 +41,60 @@ def _resolve_slug(repo: str, cfg: dict):
     return config_mod.resolve_github_for_folder(repo, cfg)
 
 
+def _join_verify(args: list) -> list:
+    """Accept `--verify "<cmd>"` as well as `--verify=<cmd>`, before any `--`."""
+    out, rest = [], list(args)
+    while rest:
+        arg = rest.pop(0)
+        if arg == "--":
+            return out + [arg] + rest
+        if arg == "--verify" and rest and not rest[0].startswith("--"):
+            arg = f"--verify={rest.pop(0)}"
+        out.append(arg)
+    return out
+
+
+def _local_path(slug: str, cfg: dict):
+    """The one configured clone for `slug`, or None."""
+    found = [e["local"] for e in (cfg.get("repos") or {}).values()
+             if e and e.get("local") and (e.get("github") or "").lower() == slug.lower()]
+    path = Path(found[0]).expanduser() if len(found) == 1 else None
+    return path if path and path.is_dir() else None
+
+
+def _verify(command: str, slug: str, number: int, cfg: dict, confirm) -> tuple:
+    """(exit code for the CLI, comment line). Code 0 with a line means close."""
+    path = _local_path(slug, cfg)
+    if not path:
+        print(f"ERROR: --verify needs one configured local clone for {slug}. "
+              "Nothing was checked or closed.", file=sys.stderr)
+        return 1, None
+    if needs_confirm(slug, cfg):
+        token = make_token(slug, f"close-issue::{number}::{command}")
+        if not (isinstance(confirm, str) and valid_token(
+                confirm, slug, f"close-issue::{number}::{command}")):
+            print(json.dumps({
+                "needs_confirm": True, "token": token,
+                "reason": f"{slug} is public or its visibility is unknown. This runs "
+                          f"`{command}` on this machine and, if it passes, posts the "
+                          "command in a comment."}))
+            return 0, None
+    try:
+        code, tail = run_check(command, path)
+    except VerifyError as e:
+        print(f"ERROR: {e}. {slug}#{number} stays open.", file=sys.stderr)
+        return 1, None
+    if code != 0:
+        why = f"timed out after {TIMEOUT_SECONDS}s" if code is None else f"exit {code}"
+        if tail:
+            print(tail)
+        print(f"ERROR: check failed ({why}). {slug}#{number} stays open.", file=sys.stderr)
+        return 1, None
+    return 0, f"Verified: `{command}` (exit 0)"
+
+
 def run(args: list) -> int:
-    flags, positional = parse_flags(args, KNOWN)
+    flags, positional = parse_flags(_join_verify(args), KNOWN)
 
     repo = flags.get("--repo")
     if not repo or repo is True:
@@ -42,7 +102,8 @@ def run(args: list) -> int:
         return 2
     if not positional:
         print("usage: work_plan.py close-issue --repo=<key|slug> "
-              "[--reason=completed|not_planned] [--comment=<text>] -- <number>",
+              "[--reason=completed|not_planned] [--comment=<text>] "
+              "[--verify \"<cmd>\"] -- <number>",
               file=sys.stderr)
         return 2
     try:
@@ -58,6 +119,10 @@ def run(args: list) -> int:
         return 2
     comment = flags.get("--comment")
     comment = comment if isinstance(comment, str) else None
+    command = flags.get("--verify")
+    if command is True or (command is not None and not command.strip()):
+        print("ERROR: --verify needs a command.", file=sys.stderr)
+        return 2
 
     try:
         cfg = config_mod.load_config()
@@ -69,6 +134,12 @@ def run(args: list) -> int:
     if not slug:
         print(f"ERROR: could not resolve a github slug for --repo={repo!r}.", file=sys.stderr)
         return 1
+
+    if command:
+        status, verified = _verify(command, slug, number, cfg, flags.get("--confirm"))
+        if verified is None:
+            return status
+        comment = f"{comment}\n\n{verified}" if comment else verified
 
     ok, message = github_state.close_issue(slug, number, reason=reason, comment=comment)
     if not ok:

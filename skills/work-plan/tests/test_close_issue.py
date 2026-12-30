@@ -117,5 +117,75 @@ class CloseIssueCommandTest(unittest.TestCase):
         self.assertEqual(json.loads(out)["closed"], 5)
 
 
+class CloseIssueVerifyTest(unittest.TestCase):
+    """--verify: nothing reaches GitHub unless the command exits 0."""
+
+    PY = sys.executable.replace("\\", "/")
+
+    def _drive(self, check, *, public=False, local=True, extra=()):
+        import tempfile
+        with tempfile.TemporaryDirectory() as clone:
+            cfg = {"repos": {"demo": {"github": "o/r", "local": clone if local else None}}}
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch("commands.close_issue.config_mod.load_config", return_value=cfg), \
+                 mock.patch("commands.close_issue.needs_confirm", return_value=public), \
+                 mock.patch("commands.close_issue.github_state.close_issue",
+                            return_value=(True, "")) as close, \
+                 redirect_stdout(out), redirect_stderr(err):
+                code = close_issue.run(["--repo=o/r", "--verify", check, *extra, "--", "5"])
+        return code, out.getvalue(), err.getvalue(), close
+
+    def script(self, body):
+        return f'"{self.PY}" -c "{body}"'
+
+    def test_passing_check_closes_and_says_so(self):
+        check = self.script("print(1)")
+        code, _, _, close = self._drive(check, extra=("--comment=done",))
+        self.assertEqual(code, 0)
+        self.assertEqual(close.call_args.kwargs["comment"],
+                         f"done\n\nVerified: `{check}` (exit 0)")
+
+    def test_failing_check_leaves_it_open_and_shows_the_tail(self):
+        check = self.script("[print('line', i) for i in range(40)]; raise SystemExit(3)")
+        code, out, err, close = self._drive(check)
+        self.assertEqual(code, 1)
+        close.assert_not_called()
+        self.assertIn("line 39", out)
+        self.assertNotIn("line 19", out)
+        self.assertIn("exit 3", err)
+
+    def test_time_limit_is_a_failure(self):
+        with mock.patch("lib.verify_command.TIMEOUT_SECONDS", 1), \
+             mock.patch("commands.close_issue.run_check",
+                        side_effect=lambda c, p: __import__("lib.verify_command").verify_command.run_check(c, p, timeout=1)):
+            code, _, err, close = self._drive(self.script("import time; time.sleep(30)"))
+        self.assertEqual(code, 1)
+        close.assert_not_called()
+        self.assertIn("timed out", err)
+
+    def test_missing_program_leaves_it_open(self):
+        code, _, err, close = self._drive("no-such-program-here")
+        self.assertEqual(code, 1)
+        close.assert_not_called()
+        self.assertIn("cannot run", err)
+
+    def test_missing_clone_is_an_error_not_a_skipped_check(self):
+        code, _, err, close = self._drive(self.script("print(1)"), local=False)
+        self.assertEqual(code, 1)
+        close.assert_not_called()
+        self.assertIn("local clone", err)
+
+    def test_public_repo_runs_nothing_without_the_token(self):
+        check = self.script("print(1)")
+        with mock.patch("commands.close_issue.run_check") as run_check:
+            code, out, _, close = self._drive(check, public=True)
+        run_check.assert_not_called()
+        close.assert_not_called()
+        token = json.loads(out)["token"]
+        self.assertEqual(code, 0)
+        _, _, _, close = self._drive(check, public=True, extra=(f"--confirm={token}",))
+        close.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

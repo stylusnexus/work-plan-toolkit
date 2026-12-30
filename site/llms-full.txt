@@ -157,7 +157,7 @@ Run as `work-plan <subcommand>` (npm), `/work-plan <subcommand>` (install script
 
 ### Commands that write to GitHub
 
-- `close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>`: A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub).
+- `close-issue --repo=<key|slug> [--reason=completed|not_planned] [--comment=<text>] -- <number>`: A GitHub-mutating command (others: `in-progress`, `plan-status --issues`) — closes a GitHub issue via `gh issue close` (most of the toolkit is read-only on GitHub). `--verify "<cmd>"` closes only when the command exits 0.
 - `in-progress <n> [--clear] [--repo=<key|slug>] [--confirm=<token>]`: Mark a tracked GitHub issue as in-progress by adding the `work-plan:in-progress` label (or remove it with --clear).
 
 ### Read surfaces for the VS Code extension
