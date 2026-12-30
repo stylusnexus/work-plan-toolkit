@@ -484,6 +484,11 @@
         "category": "Work Plan"
       },
       {
+        "command": "workPlan.startInCodex",
+        "title": "Start in Codex",
+        "category": "Work Plan"
+      },
+      {
         "command": "workPlan.handoff",
         "title": "Wrap Up Session — Log & Handoff",
         "category": "Work Plan"
@@ -644,6 +649,11 @@
           "command": "workPlan.startInClaude",
           "when": "view == workPlan.tree && viewItem == workPlanTrack",
           "group": "1_workPlanSession@1"
+        },
+        {
+          "command": "workPlan.startInCodex",
+          "when": "view == workPlan.tree && viewItem == workPlanTrack",
+          "group": "1_workPlanSession@2"
         },
         {
           "command": "workPlan.handoff",

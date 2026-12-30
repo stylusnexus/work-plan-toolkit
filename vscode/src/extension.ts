@@ -29,6 +29,8 @@ import { trackedIssueNumbers, collectMilestones, trackKey, trackRepoQualifier } 
 import { badgeCounts, noPlanBranchPublishCopy, takeLocalCopy } from "./treeModel.ts";
 import { readSuggestions } from "./suggestions.ts";
 import { openInClaude, startPrompt, type ClaudeOpenDeps } from "./claudeOpen.ts";
+import { execFile } from "child_process";
+import { openInCodex } from "./codexOpen";
 import { issuesFingerprint } from "./fingerprint.ts";
 import { buildIssuePickItems } from "./issuePick.ts";
 import { pickText } from "./quickPickText.ts";
@@ -3436,6 +3438,50 @@ function activateWorkspace(context: vscode.ExtensionContext): void {
       } catch (err: unknown) {
         vscode.window.showErrorMessage(
           `Work Plan: start in Claude Code failed — ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }),
+  );
+
+  // workPlan.startInCodex — the same summary, typed into a new Codex desktop chat.
+  context.subscriptions.push(
+    vscode.commands.registerCommand("workPlan.startInCodex", async (node?: TrackNode) => {
+      try {
+        const trackObj = await resolveTrack(node);
+        if (!trackObj) return;
+        const repoKey = repoKeyForTrack(trackObj);
+        const args = ["where-was-i", ...(repoKey ? [`--repo=${repoKey}`] : []), "--", trackObj.name];
+        const result = await vscode.window.withProgress(
+          {
+            location: vscode.ProgressLocation.Notification,
+            title: `Work Plan: preparing ${trackObj.name}…`,
+            cancellable: false,
+          },
+          () => runner(args),
+        );
+        if (result.code !== 0) {
+          throw new Error(result.stderr.trim() || result.stdout.trim() || `exit ${result.code}`);
+        }
+        const clone = provider.rawExport?.repos?.find(
+          (r) => r.folder !== null && r.folder === trackObj.folder && r.has_local,
+        )?.local;
+        const opened = await openInCodex(startPrompt(trackObj.name, result.stdout), clone ?? undefined, {
+          platform: process.platform,
+          remoteName: vscode.env.remoteName,
+          run: (command, commandArgs) =>
+            new Promise<void>((resolve, reject) => {
+              execFile(command, commandArgs, { timeout: 15000 }, (err) => (err ? reject(err) : resolve()));
+            }),
+          copy: (text) => vscode.env.clipboard.writeText(text),
+        });
+        vscode.window.showInformationMessage(
+          opened === "codex"
+            ? "Work Plan: opened Codex. Review the text, then send it."
+            : "Work Plan: Codex did not open. The text is on your clipboard.",
+        );
+      } catch (err: unknown) {
+        vscode.window.showErrorMessage(
+          `Work Plan: start in Codex failed — ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     }),
