@@ -13,7 +13,7 @@ from lib.prompts import parse_flags
 
 
 def run(args: list[str]) -> int:
-    flags, _ = parse_flags(args, {"--repo", "--json"})
+    flags, _ = parse_flags(args, {"--repo", "--json", "--include-closed"})
 
     key = flags.get("--repo")
     if not key or key is True:
@@ -25,7 +25,7 @@ def run(args: list[str]) -> int:
         return _fail(base, "config", "no configured repo with key '%s'" % key, 2)
 
     rate_limit.reset_seen()
-    result, kind = fetch_open_prs(repo)
+    result, kind = fetch_open_prs(repo, include_closed="--include-closed" in flags)
     if kind == "config":
         return _fail(base, kind, "'%s' is not an owner/name repo" % repo, 2)
     if kind == "rate_limit":

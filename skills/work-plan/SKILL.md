@@ -18,7 +18,9 @@ Track-aware daily planner. Each "track" is a YAML-frontmattered markdown file th
 | `/work-plan orient [track]` (alias `where-was-i`) | Re-orienting. With a track: ~15-line track paste-block. Without: cwd snapshot (branch, recent commits, modified files) for non-track work. Add `--pick` for the interactive track picker. |
 | `/work-plan hygiene [--repo=<key>]` | **Weekly all-in-one cleanup.** Five steps in sequence: ① `refresh-md --all` — pull live GitHub state into every active track's status table (same as "Sync Issue States from GitHub" but for all tracks); ② `reconcile --all` — sync track frontmatter membership against GitHub labels; ③ `dedupe-tiers` — report private track copies that a shared twin supersedes (report-only); ④ `milestone-drift` — report `next_up` entries that are already closed, ranked above a later-milestone issue, or ranked with no milestone (report-only); ⑤ `duplicates` — flag likely-duplicate issues for consolidation. Run once a week to keep status icons, labels, and dedup state honest. `--repo=<key>` scopes steps ①–④ to one repo; step ⑤ is skipped in scoped mode (it needs a single explicit repo to be unambiguous). |
 | `/work-plan doctor [--json] [--fix]` | Config drifted — a renamed local folder or GitHub repo, config.yml no longer matches. Run right after any rename/move. `--fix` corrects the safe subset and re-scans. Also runs a read-only preflight of the machine (Python 3.9+, git, gh + sign-in, mikefarah/yq, config, notes_root, plan-branch worktrees); text mode exits 0 healthy / 1 warning / 2 blocking. |
-| `/work-plan slot <issue-num> [track]` | A new GitHub issue should belong to a track. If the issue is already listed in another active track's frontmatter, you'll be prompted to move it (remove from source) instead of duplicating. |
+| `/work-plan slot <issue-num> <track> [--move]` | Add one issue to a track. It does not prompt. Without `--move`, an issue on another track stays there too. With `--move`, it is removed from the other track. |
+| `/work-plan batch-slot <issue-num>... <track> [--move]` | **Add or move two or more issues.** One call per target track. |
+| `/work-plan move <issue-num> <from-track> <to-track>` | Move one issue when you know the source track. |
 | `/work-plan close [track]` | Track is done (shipped) / paused (parked) / won't ship (abandoned). |
 | `/work-plan mark-cleanup <track> [--reason=<text>] [--clear]` | Earmark a track for cleanup — a reversible `cleanup_candidate` flag `hygiene` surfaces. Triggers: "mark this track for cleanup / retirement". Non-destructive. |
 | `/work-plan archive-track <track>` / `unarchive-track <track>` | **Set a track aside reversibly** into `archive/parked/` (out of active views, kept), or restore it. Distinct from `close` (terminal). Triggers: "archive / park / set aside this track", "bring back that archived track". |
@@ -54,6 +56,15 @@ the CLI directly, first match wins:
 4. `~/.agents/skills/work-plan/work_plan.py` (install.sh → Codex)
 
 Run via Bash. Don't reimplement the logic in chat.
+
+## Slotting and moving issues
+
+- For two or more issues, make one `batch-slot` call per target track. Do not loop `slot`.
+- If the user says "move", pass `--move`.
+- Name the track. Add `@<repo>` if the same name is in two repos.
+- If the output is `{"needs_confirm": true, ...}`, nothing was written. Ask the user, then run again with `--confirm=<token>`.
+- Do not pipe `yes` or `y` into these commands.
+- A shared track changes a file in the repo. The CLI does not commit or push it.
 
 ## Verbatim relay (orientation subcommands)
 

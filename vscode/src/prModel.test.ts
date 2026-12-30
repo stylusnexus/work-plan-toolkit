@@ -1,7 +1,7 @@
 import { test, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { prRowText,
-  prStatus, sortPrs, prRepos, prUrl, prTooltip, prRows, prPausedNote, PrStore, STATUS_META,
+  prStatus, sortPrs, NO_PR_FILTERS, prFilterSummary, prRepos, prUrl, prTooltip, prRows, prPausedNote, PrStore, STATUS_META,
 } from "./prModel.ts";
 import { listPrs } from "./cli.ts";
 import type { PrList, PullRequest } from "./model.ts";
@@ -43,7 +43,7 @@ describe("prStatus", () => {
 
   test("every status has its own icon shape", () => {
     const icons = Object.values(STATUS_META).map((m) => m.icon);
-    assert.equal(new Set(icons).size, 8);
+    assert.equal(new Set(icons).size, 10);
   });
 });
 
@@ -245,5 +245,62 @@ describe("prRowText", () => {
       label: "Checks failing · A long title",
       description: "#7",
     });
+  });
+});
+
+describe("PR filters (#706)", () => {
+  const entry = (prs: PullRequest[], over = {}) =>
+    ({ prs, total: prs.length, truncated: false, error: null, outdated: false, ...over });
+  const rows = [
+    pr({ number: 1, author_is_bot: true, mine: false }),
+    pr({ number: 2, is_draft: true, author_is_bot: false, mine: false }),
+    pr({ number: 3, author_is_bot: false, mine: true }),
+  ];
+  const numbers = (out: ReturnType<typeof prRows>) =>
+    out.flatMap((r) => (r.kind === "pr" ? [r.pr.number] : [])).sort();
+  const messages = (out: ReturnType<typeof prRows>) =>
+    out.flatMap((r) => (r.kind === "message" ? [r.text] : []));
+
+  test("each filter hides its own rows and says how many", () => {
+    assert.deepEqual(numbers(prRows(entry(rows), null, { ...NO_PR_FILTERS, hideBots: true })), [2, 3]);
+    assert.deepEqual(numbers(prRows(entry(rows), null, { ...NO_PR_FILTERS, hideDrafts: true })), [1, 3]);
+    const mine = prRows(entry(rows), null, { ...NO_PR_FILTERS, onlyMine: true });
+    assert.deepEqual(numbers(mine), [3]);
+    assert.deepEqual(messages(mine), ["2 hidden by filters"]);
+  });
+
+  test("merged and closed get their own words", () => {
+    assert.equal(prStatus(pr({ state: "merged", checks: "passing" })), "Merged");
+    assert.equal(prStatus(pr({ state: "closed", is_draft: true })), "Closed");
+  });
+
+  test("an older CLI asks for an update and hides nothing", () => {
+    const out = prRows(entry([pr()]), null, { ...NO_PR_FILTERS, onlyMine: true, includeClosed: true });
+    assert.deepEqual(numbers(out), [1]);
+    assert.deepEqual(messages(out), ["Update work-plan to use these filters"]);
+  });
+
+  test("the title line names what is listed", () => {
+    assert.equal(prFilterSummary(NO_PR_FILTERS), "open only");
+    assert.equal(
+      prFilterSummary({ hideBots: true, hideDrafts: true, onlyMine: true, includeClosed: true }),
+      "open + merged/closed (14 days) · no bots · no drafts · mine + my reviews",
+    );
+  });
+});
+
+describe("merged and closed toggle (#706)", () => {
+  const held = { prs: [pr(), pr({ number: 2, state: "merged" })], total: 1, truncated: false,
+    error: null, outdated: false, closedDays: 14, closedTruncated: true };
+
+  test("off drops held merged rows before the refetch lands", () => {
+    const out = prRows(held, null, NO_PR_FILTERS);
+    assert.deepEqual(out.map((r) => (r.kind === "pr" ? r.pr.number : r.text)), [1]);
+  });
+
+  test("on does not ask for an update while the open-only list is still held", () => {
+    const open = { ...held, prs: [pr()], closedDays: null, closedTruncated: false };
+    const out = prRows(open, null, { ...NO_PR_FILTERS, includeClosed: true });
+    assert.deepEqual(out.map((r) => r.kind), ["pr"]);
   });
 });

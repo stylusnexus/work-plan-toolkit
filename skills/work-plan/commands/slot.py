@@ -101,7 +101,12 @@ def run(args: list[str]) -> int:
             target = matching[0]
 
     issues = list(target.meta.get("github", {}).get("issues") or [])
-    if issue_num in issues:
+    # With --move, an issue already here can still be listed on its old track
+    # (an earlier add-only slot), so that is not a no-op (#708).
+    if issue_num in issues and not (
+        "--move" in flags
+        and _find_prior_owners(issue_num, target.repo, target.name, tracks)
+    ):
         print(f"#{issue_num} already in track '{target.name}'.")
         return 0
 

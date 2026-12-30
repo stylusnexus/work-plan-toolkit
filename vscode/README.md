@@ -24,6 +24,10 @@ The viewer calls CLI commands such as `export --json` and `list-prs --json` to r
 - A **Pull Requests** view between Tracks and Plans: each repo's open pull requests with one status word per row, read-only ([details](#pull-requests-view)). Right-click a repo and choose **Refresh PRs** to reload just that repo.
 
   ![Example Pull Requests view showing checks, review status, and drafts](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pull-requests.png)
+
+  ![The Filter Pull Requests checklist with bot pull requests hidden and merged and closed ones included](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pr-filter-picker.png)
+
+  ![Pull Requests view with filters on, showing merged and closed rows and one hidden pull request](https://raw.githubusercontent.com/stylusnexus/work-plan-toolkit/main/vscode/media/screenshots/pr-filtered.png)
 - **Pull the shared plan.** On a repo with a plan branch, right-click it → **Sync Shared Plan** to fetch teammates' plan changes, or turn on a timed pull (off by default, `workPlan.sharedPlanSyncInterval`). Both fast-forward the plan branch only.
 
 **Act** — every action runs the CLI under the hood:
@@ -203,6 +207,7 @@ A list of **open pull requests**, between Tracks and Plans, grouped by repo. It 
 - **Details.** Hover for the number, full title, author, branches, updated time and linked issues.
 - **Actions.** Click or press Enter to open on GitHub. Right-click a pull request for **Open** or **Copy Link**, or a repo for **Refresh PRs**, which reloads that repo only. The title bar has **Refresh**, which reloads all of them. There is no automatic polling.
 - **Limits.** The list holds the 50 most recently updated; a last row links to the rest on GitHub. While GitHub's rate limit is low, loaded rows stay and the view shows when it resumes.
+- **Filters.** The filter button in the view title can hide pull requests from bots, hide drafts, show only yours or those waiting on your review, and include those merged or closed in the last 14 days. The title line says what is listed. The choice is remembered. Filters apply to the 50 most recently updated open pull requests.
 - **Older CLI.** If your `work-plan` has no `list-prs`, the view asks you to update it.
 
 ### Plans view
@@ -310,8 +315,9 @@ The webview loads **`dist/mermaid.min.js`** — the **UMD bundle** from Mermaid 
 
 ## Status
 
-**Published — v0.28.1 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
+**Published — v0.29.0 on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stylusnexus.work-plan-viewer) and [Open VSX](https://open-vsx.org/extension/stylusnexus/work-plan-viewer)** (publisher `stylusnexus`).
 
+- **v0.29.0** — **Filter pull requests, and move issues reliably.** The Pull Requests view can hide bots and drafts, show only yours, or include those closed in the last 14 days. Moving an issue now removes it from its old track, and agents slot many issues in one command. Update the CLI to get these changes.
 - **v0.28.1** — **Shared-plan actions match how the repo is set up.** On a repo that keeps its shared plan in the normal checkout, **Sync Shared Plan** and **Take Tracks Local-Only** no longer appear, and **Publish to Team** says how to share the track by hand. Messages there no longer suggest `plan-branch init`. Update the CLI to get these changes.
 - **v0.28.0** — **Act on several plans at once.** Select plans and confirm one verdict for all of them, or undo confirmations, baselines, acknowledgments and archiving together. Right-click a repo in Plans and choose **Refresh Plans** to rescan that repo. Stamp Baseline skips plans it cannot watch. Update the CLI so `plan-baseline` refuses them too.
 - **v0.27.1** — **Work Plan waits for a project folder.** Empty windows show an open-folder prompt. With automatic repo focus on, Tracks waits for the first lookup before showing repository rows. The feature guide includes new screenshots and Critical Path copy examples.
